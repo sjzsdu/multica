@@ -127,3 +127,20 @@ func TestIsActiveChildStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewReadyHandoffReleasesActiveChildSlot(t *testing.T) {
+	manual := DefaultPolicy()
+	if !manual.IsActiveChildStatus("in_review") {
+		t.Fatal("terminal-only policy must keep in_review active until human completion")
+	}
+	reviewReady := DefaultPolicy()
+	reviewReady.ChildCompletionSignal = CompletionSignalReviewReady
+	if reviewReady.IsActiveChildStatus("in_review") {
+		t.Fatal("review-ready policy must release the active-child slot at handoff")
+	}
+	for _, status := range []string{"todo", "in_progress"} {
+		if !reviewReady.IsActiveChildStatus(status) {
+			t.Fatalf("review-ready status %q should remain active", status)
+		}
+	}
+}

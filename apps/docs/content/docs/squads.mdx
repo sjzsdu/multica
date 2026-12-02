@@ -56,11 +56,13 @@ On each squad-leader run, three blocks are appended to the leader's instructions
 
 ## Black-box product delivery
 
-Install the preset, which creates or reuses the `黑盒产品交付团队` squad:
+Install the preset, which creates or reuses the black-box product delivery squad for the selected runtime:
 
 ```bash
 multica onboard --preset solo-company-blackbox
 ```
+
+Onboarding is idempotent per runtime. If a preset agent name already belongs to another runtime, it creates an independent `Name @ Runtime` agent and applies the same suffix to the squad installed with it. Squad members and workflow references use the current runtime's agents; re-running on the same runtime reuses these resources.
 
 Create a parent issue describing your idea and assign it to this squad. Work starts only when the issue is not in `backlog`. The flow is product definition → architecture → implementation → deployment pre-validation → independent review → integration/deployment → product acceptance. The preset runs one active child at a time, with 包公 as the fixed independent reviewer and 管仲 as the product role.
 

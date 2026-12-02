@@ -218,6 +218,13 @@ func IsActiveChildStatus(status string) bool {
 	}
 }
 
+// IsActiveChildStatus reports whether a child consumes an execution slot under
+// this policy. A review-ready handoff is complete even though it remains
+// in_review for reviewers, so it must not block promotion of the next stage.
+func (p Policy) IsActiveChildStatus(status string) bool {
+	return IsActiveChildStatus(status) && !p.IsCompletionStatus(status)
+}
+
 func (p Policy) OpensCompletion(prevStatus, currentStatus string) bool {
 	return !p.IsCompletionStatus(prevStatus) && p.IsCompletionStatus(currentStatus)
 }

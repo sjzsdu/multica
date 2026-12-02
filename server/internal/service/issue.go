@@ -755,7 +755,7 @@ func CheckActiveChildCapacity(ctx context.Context, q *db.Queries, parent db.Issu
 		return nil
 	}
 	newStatus = issuestatus.Effective(ctx, q, parent.WorkspaceID, newStatus)
-	if !squadworkflow.IsActiveChildStatus(newStatus) {
+	if !policy.IsActiveChildStatus(newStatus) {
 		return nil
 	}
 	children, err := q.ListChildIssues(ctx, parent.ID)
@@ -768,7 +768,7 @@ func CheckActiveChildCapacity(ctx context.Context, q *db.Queries, parent db.Issu
 			continue
 		}
 		status := issuestatus.Effective(ctx, q, child.WorkspaceID, child.Status)
-		if squadworkflow.IsActiveChildStatus(status) {
+		if policy.IsActiveChildStatus(status) {
 			active++
 		}
 	}

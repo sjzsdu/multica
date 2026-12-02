@@ -495,6 +495,36 @@ func TestWorkflowBlackboxReworkCanResumeFromIntermediateStage(t *testing.T) {
 	}
 }
 
+func TestWorkflowReviewReadyHandoffDoesNotConsumePromotionCapacity(t *testing.T) {
+	if testHandler == nil {
+		t.Skip("database not available")
+	}
+	f := newPipelineReviewFixture(t)
+	enableBlackboxWorkerPolicy(t, f)
+	first := createStagedChild(t, f.issueID, 1, "in_review")
+	second := createStagedChild(t, f.issueID, 2, "backlog")
+	dbfx.Exec(t, `
+		UPDATE squad_workflow_run
+		SET closed_stage = 1, next_stage = 2, state = 'pending', next_attempt_at = '-infinity', lease_token = NULL
+		WHERE id = $1
+	`, f.runID)
+
+	if err := NewWorkflowRetryWorker(testHandler).RunOnce(t.Context()); err != nil {
+		t.Fatalf("run review-ready promotion worker: %v", err)
+	}
+	if got := pipelineIssueStatus(t, second.ID); got != "todo" {
+		var runState, lastError string
+		var attempts int
+		dbfx.QueryRow(t, `SELECT state, COALESCE(last_error, ''), attempt_count FROM squad_workflow_run WHERE id = $1`, f.runID).
+			Scan(&runState, &lastError, &attempts)
+		t.Fatalf("next stage status = %q, want todo after the review-ready handoff (run state=%q attempts=%d error=%q)",
+			got, runState, attempts, lastError)
+	}
+	if got := pipelineIssueStatus(t, first.ID); got != "in_review" {
+		t.Fatalf("handed-off stage status = %q, want in_review preserved", got)
+	}
+}
+
 func TestWorkflowApprovalEvidenceUsesCurrentRoundAndIndependentReviewer(t *testing.T) {
 	reviewerID := parseUUID("11111111-1111-1111-1111-111111111111")
 	otherID := parseUUID("22222222-2222-2222-2222-222222222222")

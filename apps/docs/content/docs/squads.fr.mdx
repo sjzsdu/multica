@@ -56,11 +56,13 @@ La démo ci-dessous confie une tâche de préparation d'événement au Squad év
 
 ## Livraison produit en boîte noire
 
-Installez le preset, qui crée ou réutilise le squad `黑盒产品交付团队` :
+Installez le preset, qui crée ou réutilise le squad de livraison produit en boîte noire pour le runtime sélectionné :
 
 ```bash
 multica onboard --preset solo-company-blackbox
 ```
+
+L'onboarding est idempotent par runtime. Si le nom d'un agent du preset appartient déjà à un autre runtime, un agent indépendant `Nom @ Runtime` est créé et le squad installé avec lui reçoit le même suffixe. Les membres du squad et les références du workflow utilisent les agents du runtime actuel ; une nouvelle exécution sur le même runtime réutilise ces ressources.
 
 Créez une tâche parente décrivant votre idée et assignez-la à ce squad. Le travail ne démarre que si la tâche n'est pas dans `backlog`. Le déroulement est : définition du produit → architecture → implémentation → prévalidation du déploiement → révision indépendante → intégration/déploiement → acceptation produit. Le preset exécute une seule sous-tâche active à la fois, avec 包公 comme réviseur indépendant fixe et 管仲 dans le rôle produit.
 

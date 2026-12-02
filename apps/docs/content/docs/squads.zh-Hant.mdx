@@ -56,11 +56,13 @@ import { SquadDemo } from "@/components/demos/squad-demo";
 
 ## 黑盒產品交付
 
-安裝 preset，建立或複用名稱精確為"黑盒产品交付团队"的小隊：
+安裝 preset，建立或複用目前 runtime 的黑盒產品交付小隊：
 
 ```bash
 multica onboard --preset solo-company-blackbox
 ```
+
+onboard 依 runtime 保持冪等。如果 preset 中的智能體名稱已屬於其他 runtime，會建立獨立的 `名稱 @ Runtime` 智能體，並為隨它安裝的小隊加上相同後綴。小隊成員和 workflow 參照均指向目前 runtime 的智能體；在同一 runtime 重跑會複用這些資源。
 
 建立一個描述想法的父任務並分配給該小隊。任務不在 `backlog` 時才會啟動。流程為產品定義 → 架構 → 實作 → 部署預驗證 → 獨立評審 → 整合/部署 → 產品驗收。preset 同時只執行一個活躍子任務，固定由包公獨立評審、管仲負責產品驗收。
 

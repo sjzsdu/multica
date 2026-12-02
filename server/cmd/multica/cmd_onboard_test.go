@@ -204,6 +204,190 @@ func TestEnsureSquadResolvesWorkflowAgentIDs(t *testing.T) {
 	}
 }
 
+func TestChooseRuntimeWithIDResolvesDisplayName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/runtimes" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"id": "runtime-a", "name": "machine-a", "status": "online"},
+			{"id": "runtime-b", "name": "machine-b", "custom_name": "Workstation", "status": "online"},
+		})
+	}))
+	t.Cleanup(srv.Close)
+
+	cmd := newOnboardTestCommand()
+	_ = cmd.Flags().Set("runtime-id", "runtime-b")
+	id, name, err := chooseRuntime(cmd, cli.NewAPIClient(srv.URL, "workspace", "token"), context.Background(), nil, true)
+	if err != nil {
+		t.Fatalf("chooseRuntime: %v", err)
+	}
+	if id != "runtime-b" || name != "Workstation" {
+		t.Fatalf("chooseRuntime = (%q, %q), want (%q, %q)", id, name, "runtime-b", "Workstation")
+	}
+}
+
+func TestOnboardSeparatesAgentsAndSquadsByRuntime(t *testing.T) {
+	productB := uuid.NewString()
+	reviewerA := uuid.NewString()
+	architectA := uuid.NewString()
+	squadA := uuid.NewString()
+	agents := []map[string]any{
+		{"id": productB, "name": "Product", "runtime_id": "machine-b"},
+		{"id": reviewerA, "name": "Reviewer", "runtime_id": "runtime-a"},
+		{"id": architectA, "name": "Architect", "runtime_id": "runtime-a"},
+	}
+	squads := []map[string]any{{"id": squadA, "name": "Blackbox", "leader_id": productB}}
+	var agentRequests []map[string]any
+	var squadRequests []map[string]any
+	var memberRequests []map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/skills":
+			_ = json.NewEncoder(w).Encode([]map[string]any{})
+		case r.Method == http.MethodGet && r.URL.Path == "/api/agents":
+			_ = json.NewEncoder(w).Encode(agents)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/squads":
+			_ = json.NewEncoder(w).Encode(squads)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/agents":
+			var request map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Errorf("decode agent request: %v", err)
+			}
+			agentRequests = append(agentRequests, request)
+			created := map[string]any{
+				"id": uuid.NewString(), "name": request["name"], "runtime_id": request["runtime_id"],
+			}
+			agents = append(agents, created)
+			_ = json.NewEncoder(w).Encode(created)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/squads":
+			var request map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Errorf("decode squad request: %v", err)
+			}
+			squadRequests = append(squadRequests, request)
+			created := map[string]any{
+				"id": uuid.NewString(), "name": request["name"], "leader_id": request["leader_id"],
+			}
+			squads = append(squads, created)
+			_ = json.NewEncoder(w).Encode(created)
+		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/squads/") && strings.HasSuffix(r.URL.Path, "/members"):
+			var request map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Errorf("decode squad member request: %v", err)
+			}
+			memberRequests = append(memberRequests, request)
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": uuid.NewString()})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	selection := onboardSelection{
+		agents: []presets.Agent{{Name: "Product"}, {Name: "Reviewer"}, {Name: "Architect"}},
+		squads: []presets.Squad{{
+			Name: "Blackbox", Leader: "Product", Members: []presets.SquadMember{{Name: "Reviewer"}},
+			Workflow: blackboxOnboardTestWorkflow(),
+		}},
+	}
+	run := func() *onboardRunner {
+		runner := &onboardRunner{
+			ctx: context.Background(), client: cli.NewAPIClient(srv.URL, "workspace", "token"),
+			workspaceID: "workspace", runtimeID: "machine-b",
+			skillIDs: map[string]string{}, agentIDs: map[string]string{}, squadIDs: map[string]string{},
+			createdInRun: map[string]bool{},
+		}
+		if err := runner.loadExisting(selection); err != nil {
+			t.Fatalf("loadExisting: %v", err)
+		}
+		for _, agent := range selection.agents {
+			runner.ensureAgent(agent)
+		}
+		runner.ensureSquad(selection.squads[0])
+		if len(runner.failures) != 0 {
+			t.Fatalf("onboard failures = %v", runner.failures)
+		}
+		return runner
+	}
+
+	first := run()
+	if first.createdAgents != 2 || first.createdSquads != 1 {
+		t.Fatalf("first run created %d agents and %d squads, want 2 and 1", first.createdAgents, first.createdSquads)
+	}
+	if got := first.agentIDs["Product"]; got != productB {
+		t.Fatalf("Product = %q, want existing runtime B agent %q", got, productB)
+	}
+	reviewerB := first.agentIDs["Reviewer"]
+	architectB := first.agentIDs["Architect"]
+	if reviewerB == reviewerA || architectB == architectA || reviewerB == "" || architectB == "" {
+		t.Fatalf("runtime B reused runtime A agents: Reviewer=%q Architect=%q", reviewerB, architectB)
+	}
+	if len(agentRequests) != 2 {
+		t.Fatalf("agent create requests = %d, want 2", len(agentRequests))
+	}
+	for i, name := range []string{"Reviewer @ machine-b", "Architect @ machine-b"} {
+		if got := agentRequests[i]["name"]; got != name {
+			t.Fatalf("agent request %d name = %v, want %q", i, got, name)
+		}
+		if got := agentRequests[i]["runtime_id"]; got != "machine-b" {
+			t.Fatalf("agent request %d runtime_id = %v, want machine-b", i, got)
+		}
+	}
+	if len(squadRequests) != 1 || squadRequests[0]["leader_id"] != productB {
+		t.Fatalf("squad requests = %#v, want one led by runtime B product %q", squadRequests, productB)
+	}
+	if got := squadRequests[0]["name"]; got != "Blackbox @ machine-b" {
+		t.Fatalf("squad name = %v, want %q", got, "Blackbox @ machine-b")
+	}
+	workflow := squadRequests[0]["workflow"].(map[string]any)
+	if got := workflow["review_agent_id"]; got != reviewerB {
+		t.Fatalf("workflow review_agent_id = %v, want runtime B reviewer %q", got, reviewerB)
+	}
+	pipeline := workflow["pipeline"].(map[string]any)
+	if got := pipeline["product_agent_id"]; got != productB {
+		t.Fatalf("workflow product_agent_id = %v, want runtime B product %q", got, productB)
+	}
+	if len(memberRequests) != 1 || memberRequests[0]["member_id"] != reviewerB {
+		t.Fatalf("member requests = %#v, want runtime B reviewer %q", memberRequests, reviewerB)
+	}
+
+	second := run()
+	if second.createdAgents != 0 || second.createdSquads != 0 {
+		t.Fatalf("same-runtime rerun created %d agents and %d squads, want 0 and 0", second.createdAgents, second.createdSquads)
+	}
+	if len(agentRequests) != 2 || len(squadRequests) != 1 || len(memberRequests) != 1 {
+		t.Fatalf("same-runtime rerun duplicated resources: agents=%d squads=%d members=%d", len(agentRequests), len(squadRequests), len(memberRequests))
+	}
+	if second.agentIDs["Product"] != productB || second.agentIDs["Reviewer"] != reviewerB || second.agentIDs["Architect"] != architectB || second.squadIDs["Blackbox"] != first.squadIDs["Blackbox"] {
+		t.Fatalf("same-runtime rerun resolved different resources: agents=%v squads=%v", second.agentIDs, second.squadIDs)
+	}
+}
+
+func TestAssignSkillsAcceptsSummaryArrayResponse(t *testing.T) {
+	agentID := uuid.NewString()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/api/agents/"+agentID+"/skills" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"id": "skill-1", "name": "review"}})
+	}))
+	t.Cleanup(srv.Close)
+
+	runner := &onboardRunner{
+		ctx: context.Background(), client: cli.NewAPIClient(srv.URL, "workspace", "token"),
+		agentIDs: map[string]string{"Product": agentID}, skillIDs: map[string]string{"review": "skill-1"},
+		createdInRun: map[string]bool{"Product": true},
+	}
+	runner.assignSkills(presets.Agent{Name: "Product", Skills: []string{"review"}})
+	if len(runner.failures) != 0 {
+		t.Fatalf("assignSkills failures = %v, want none", runner.failures)
+	}
+}
+
 func newOnboardTestCommand() *cobra.Command {
 	cmd := testCmd()
 	flags := cmd.Flags()
@@ -282,10 +466,12 @@ func TestRunOnboardValidatesAgainstExistingWorkspaceAgents(t *testing.T) {
 	var squadRequest map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
+		case "GET /api/runtimes":
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": "runtime-1", "name": "machine-1", "status": "online"}})
 		case "GET /api/skills":
 			_ = json.NewEncoder(w).Encode([]map[string]any{})
 		case "GET /api/agents":
-			_ = json.NewEncoder(w).Encode([]map[string]any{{"name": "Reviewer", "id": reviewerID}})
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"name": "Reviewer", "id": reviewerID, "runtime_id": "runtime-1"}})
 		case "GET /api/squads":
 			_ = json.NewEncoder(w).Encode([]map[string]any{})
 		case "POST /api/agents":

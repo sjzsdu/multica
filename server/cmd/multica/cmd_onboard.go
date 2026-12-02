@@ -32,8 +32,10 @@ var onboardCmd = &cobra.Command{
 Presets ship with the CLI: skills, agents, squads, and scheduled automations.
 You pick what to install, and every agent is bound to the runtime you choose.
 
-Installation is idempotent: skills, agents, squads, and autopilots that already
-exist by name are reused instead of duplicated, so re-running is safe.
+Installation is idempotent per runtime. Agents and squads from another runtime
+are not reused. When an agent name is already taken, the new agent and its
+squads use a "Name @ Runtime" suffix. Skills and autopilots are reused by name,
+so re-running on the same runtime is safe.
 
 Examples:
   multica onboard                       # interactive
@@ -118,7 +120,7 @@ func runOnboard(cmd *cobra.Command, _ []string) error {
 	ctx, cancel := cli.APIContext(context.Background())
 	defer cancel()
 
-	runtimeID, runtimeLabel, err := chooseRuntime(cmd, client, ctx, prompt, yes)
+	runtimeID, runtimeName, err := chooseRuntime(cmd, client, ctx, prompt, yes)
 	if err != nil {
 		return err
 	}
@@ -128,10 +130,13 @@ func runOnboard(cmd *cobra.Command, _ []string) error {
 		client:        client,
 		workspaceID:   workspaceID,
 		runtimeID:     runtimeID,
+		runtimeName:   runtimeName,
 		modelOverride: mustFlag(cmd, "model"),
 		skillIDs:      map[string]string{},
 		agentIDs:      map[string]string{},
+		agentNames:    map[string]string{},
 		squadIDs:      map[string]string{},
+		squadNames:    map[string]string{},
 		autopilotIDs:  map[string]string{},
 		createdInRun:  map[string]bool{},
 		skillDefs:     skillDefs,
@@ -148,7 +153,7 @@ func runOnboard(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("validate onboarding selection: %w", err)
 	}
 
-	fmt.Fprintf(os.Stderr, "\nRuntime: %s\n", runtimeLabel)
+	fmt.Fprintf(os.Stderr, "\nRuntime: %s (%s)\n", runtimeName, runtimeID)
 	runner.printPlan(selection)
 
 	if !yes {
@@ -436,10 +441,6 @@ func parseSelection(input string, size int) ([]int, error) {
 // ── runtime ─────────────────────────────────────────────────────────────────
 
 func chooseRuntime(cmd *cobra.Command, client *cli.APIClient, ctx context.Context, prompt *onboardPrompt, yes bool) (string, string, error) {
-	if id := mustFlag(cmd, "runtime-id"); id != "" {
-		return id, id, nil
-	}
-
 	var runtimes []map[string]any
 	if err := client.GetJSON(ctx, "/api/runtimes", &runtimes); err != nil {
 		return "", "", fmt.Errorf("list runtimes: %w", err)
@@ -447,9 +448,18 @@ func chooseRuntime(cmd *cobra.Command, client *cli.APIClient, ctx context.Contex
 	if len(runtimes) == 0 {
 		return "", "", errors.New("no runtime registered in this workspace: start 'multica daemon' on the target machine first")
 	}
+
+	if id := mustFlag(cmd, "runtime-id"); id != "" {
+		for _, runtime := range runtimes {
+			if strVal(runtime, "id") == id {
+				return id, runtimeDisplayName(runtime), nil
+			}
+		}
+		return "", "", fmt.Errorf("runtime %q is not registered in this workspace", id)
+	}
 	if len(runtimes) == 1 {
 		id := strVal(runtimes[0], "id")
-		return id, runtimeLabel(runtimes[0]), nil
+		return id, runtimeDisplayName(runtimes[0]), nil
 	}
 	if yes {
 		return "", "", errors.New("multiple runtimes are available; pass --runtime-id to choose one")
@@ -471,15 +481,25 @@ func chooseRuntime(cmd *cobra.Command, client *cli.APIClient, ctx context.Contex
 		return "", "", fmt.Errorf("invalid runtime selection %q", answer)
 	}
 	picked := runtimes[n-1]
-	return strVal(picked, "id"), runtimeLabel(picked), nil
+	return strVal(picked, "id"), runtimeDisplayName(picked), nil
 }
 
-func runtimeLabel(runtime map[string]any) string {
-	name := strVal(runtime, "name")
+func runtimeDisplayName(runtime map[string]any) string {
+	name := strVal(runtime, "custom_name")
+	if name == "" {
+		name = strVal(runtime, "name")
+	}
+	if name == "" {
+		name = strVal(runtime, "id")
+	}
 	if name == "" {
 		name = "runtime"
 	}
-	return fmt.Sprintf("%s (%s)  %s", name, strVal(runtime, "id"), strVal(runtime, "status"))
+	return name
+}
+
+func runtimeLabel(runtime map[string]any) string {
+	return fmt.Sprintf("%s (%s)  %s", runtimeDisplayName(runtime), strVal(runtime, "id"), strVal(runtime, "status"))
 }
 
 // ── prompt ──────────────────────────────────────────────────────────────────
@@ -522,11 +542,14 @@ type onboardRunner struct {
 	client        *cli.APIClient
 	workspaceID   string
 	runtimeID     string
+	runtimeName   string
 	modelOverride string
 
 	skillIDs     map[string]string
 	agentIDs     map[string]string
+	agentNames   map[string]string
 	squadIDs     map[string]string
+	squadNames   map[string]string
 	autopilotIDs map[string]string
 	skillDefs    map[string]presets.Skill
 	createdInRun map[string]bool
@@ -554,16 +577,51 @@ func (r *onboardRunner) loadExisting(selection onboardSelection) error {
 	if err := r.client.GetJSON(r.ctx, path, &agents); err != nil {
 		return fmt.Errorf("list agents: %w", err)
 	}
+	agentsByName := make(map[string]map[string]any, len(agents))
+	if r.agentNames == nil {
+		r.agentNames = map[string]string{}
+	}
 	for _, agent := range agents {
-		r.agentIDs[strVal(agent, "name")] = strVal(agent, "id")
+		name := strVal(agent, "name")
+		agentsByName[name] = agent
+		if strVal(agent, "runtime_id") == r.runtimeID {
+			r.agentIDs[name] = strVal(agent, "id")
+		}
+	}
+	resourceSuffix := ""
+	for _, agent := range selection.agents {
+		resourceName := r.agentResourceName(agent.Name, agentsByName)
+		r.agentNames[agent.Name] = resourceName
+		if resourceSuffix == "" && strings.HasPrefix(resourceName, agent.Name+" @ ") {
+			resourceSuffix = strings.TrimPrefix(resourceName, agent.Name)
+		}
+		delete(r.agentIDs, agent.Name)
+		if existing, ok := agentsByName[resourceName]; ok && strVal(existing, "runtime_id") == r.runtimeID {
+			r.agentIDs[agent.Name] = strVal(existing, "id")
+		}
 	}
 
 	var squads []map[string]any
 	if err := r.client.GetJSON(r.ctx, "/api/squads", &squads); err != nil {
 		return fmt.Errorf("list squads: %w", err)
 	}
-	for _, squad := range squads {
-		r.squadIDs[strVal(squad, "name")] = strVal(squad, "id")
+	if r.squadNames == nil {
+		r.squadNames = map[string]string{}
+	}
+	for _, selected := range selection.squads {
+		resourceName := selected.Name + resourceSuffix
+		r.squadNames[selected.Name] = resourceName
+		delete(r.squadIDs, selected.Name)
+		leaderID := r.agentIDs[selected.Leader]
+		if leaderID == "" {
+			continue
+		}
+		for _, squad := range squads {
+			if strVal(squad, "name") == resourceName && strVal(squad, "leader_id") == leaderID {
+				r.squadIDs[selected.Name] = strVal(squad, "id")
+				break
+			}
+		}
 	}
 
 	if len(selection.autopilots) == 0 {
@@ -579,6 +637,36 @@ func (r *onboardRunner) loadExisting(selection onboardSelection) error {
 		r.autopilotIDs[strVal(autopilot, "title")] = strVal(autopilot, "id")
 	}
 	return nil
+}
+
+func (r *onboardRunner) agentResourceName(name string, existing map[string]map[string]any) string {
+	belongsToRuntime := func(resourceName string) bool {
+		agent, ok := existing[resourceName]
+		return ok && strVal(agent, "runtime_id") == r.runtimeID
+	}
+	if belongsToRuntime(name) {
+		return name
+	}
+
+	runtimeName := r.runtimeName
+	if runtimeName == "" {
+		runtimeName = r.runtimeID
+	}
+	if runtimeName == "" {
+		runtimeName = "runtime"
+	}
+	suffixed := name + " @ " + runtimeName
+	if belongsToRuntime(suffixed) {
+		return suffixed
+	}
+	if _, exists := existing[name]; !exists {
+		return name
+	}
+	if _, exists := existing[suffixed]; !exists {
+		return suffixed
+	}
+	// Display names are not unique. Keep same-named runtimes independent too.
+	return fmt.Sprintf("%s (%s)", suffixed, r.runtimeID)
 }
 
 func (r *onboardRunner) printPlan(selection onboardSelection) {
@@ -797,14 +885,18 @@ func validateOnboardSelection(selection onboardSelection, skillDefs map[string]p
 }
 
 func (r *onboardRunner) ensureAgent(agent presets.Agent) {
+	resourceName := agent.Name
+	if r.agentNames[agent.Name] != "" {
+		resourceName = r.agentNames[agent.Name]
+	}
 	if id, ok := r.agentIDs[agent.Name]; ok {
-		r.notes = append(r.notes, fmt.Sprintf("agent %q already exists (%s), left unchanged", agent.Name, id))
-		fmt.Fprintf(os.Stderr, "  = %s\n", agent.Name)
+		r.notes = append(r.notes, fmt.Sprintf("agent %q already exists (%s), left unchanged", resourceName, id))
+		fmt.Fprintf(os.Stderr, "  = %s\n", resourceName)
 		return
 	}
 
 	body := map[string]any{
-		"name":                 agent.Name,
+		"name":                 resourceName,
 		"runtime_id":           r.runtimeID,
 		"max_concurrent_tasks": agent.MaxConcurrentTasks,
 	}
@@ -837,22 +929,26 @@ func (r *onboardRunner) ensureAgent(agent presets.Agent) {
 		delete(body, "model")
 		var retry map[string]any
 		if retryErr := r.client.PostJSON(r.ctx, "/api/agents", body, &retry); retryErr == nil {
-			r.notes = append(r.notes, fmt.Sprintf("agent %q: model %q rejected, used the runtime default", agent.Name, model))
+			r.notes = append(r.notes, fmt.Sprintf("agent %q: model %q rejected, used the runtime default", resourceName, model))
 			result = retry
 			err = nil
 		}
 	}
 	if err != nil {
-		r.failures = append(r.failures, fmt.Sprintf("agent %q: %v", agent.Name, err))
-		fmt.Fprintf(os.Stderr, "  ! %s: failed\n", agent.Name)
+		r.failures = append(r.failures, fmt.Sprintf("agent %q: %v", resourceName, err))
+		fmt.Fprintf(os.Stderr, "  ! %s: failed\n", resourceName)
 		return
 	}
 
 	id := strVal(result, "id")
 	r.agentIDs[agent.Name] = id
+	if r.agentNames == nil {
+		r.agentNames = map[string]string{}
+	}
+	r.agentNames[agent.Name] = resourceName
 	r.createdInRun[agent.Name] = true
 	r.createdAgents++
-	fmt.Fprintf(os.Stderr, "  + %s (%s)\n", agent.Name, id)
+	fmt.Fprintf(os.Stderr, "  + %s (%s)\n", resourceName, id)
 }
 
 func (r *onboardRunner) ensureSkill(skill presets.Skill) {
@@ -905,8 +1001,7 @@ func (r *onboardRunner) assignSkills(agent presets.Agent) {
 	if len(ids) == 0 {
 		return
 	}
-	var result map[string]any
-	if err := r.client.PutJSON(r.ctx, "/api/agents/"+agentID+"/skills", map[string]any{"skill_ids": ids}, &result); err != nil {
+	if err := r.client.PutJSON(r.ctx, "/api/agents/"+agentID+"/skills", map[string]any{"skill_ids": ids}, nil); err != nil {
 		r.failures = append(r.failures, fmt.Sprintf("assign skills to %q: %v", agent.Name, err))
 		fmt.Fprintf(os.Stderr, "  ! %s: skill assignment failed\n", agent.Name)
 		return
@@ -915,26 +1010,30 @@ func (r *onboardRunner) assignSkills(agent presets.Agent) {
 }
 
 func (r *onboardRunner) ensureSquad(squad presets.Squad) {
+	resourceName := squad.Name
+	if r.squadNames[squad.Name] != "" {
+		resourceName = r.squadNames[squad.Name]
+	}
 	if id, ok := r.squadIDs[squad.Name]; ok {
-		r.notes = append(r.notes, fmt.Sprintf("squad %q already exists (%s), left unchanged", squad.Name, id))
-		fmt.Fprintf(os.Stderr, "  = %s\n", squad.Name)
+		r.notes = append(r.notes, fmt.Sprintf("squad %q already exists (%s), left unchanged", resourceName, id))
+		fmt.Fprintf(os.Stderr, "  = %s\n", resourceName)
 		return
 	}
 	leaderID, ok := r.agentIDs[squad.Leader]
 	if !ok {
-		r.failures = append(r.failures, fmt.Sprintf("squad %q: leader %q is not part of the selection", squad.Name, squad.Leader))
-		fmt.Fprintf(os.Stderr, "  ! %s: leader missing\n", squad.Name)
+		r.failures = append(r.failures, fmt.Sprintf("squad %q: leader %q is not part of the selection", resourceName, squad.Leader))
+		fmt.Fprintf(os.Stderr, "  ! %s: leader missing\n", resourceName)
 		return
 	}
-	body := map[string]any{"name": squad.Name, "leader_id": leaderID}
+	body := map[string]any{"name": resourceName, "leader_id": leaderID}
 	if squad.Description != "" {
 		body["description"] = squad.Description
 	}
 	if len(squad.Workflow) > 0 {
 		workflow, err := resolveOnboardWorkflowAgentIDs(squad.Workflow, r.agentIDs)
 		if err != nil {
-			r.failures = append(r.failures, fmt.Sprintf("squad %q workflow: %v", squad.Name, err))
-			fmt.Fprintf(os.Stderr, "  ! %s: invalid workflow\n", squad.Name)
+			r.failures = append(r.failures, fmt.Sprintf("squad %q workflow: %v", resourceName, err))
+			fmt.Fprintf(os.Stderr, "  ! %s: invalid workflow\n", resourceName)
 			return
 		}
 		body["workflow"] = workflow
@@ -942,23 +1041,27 @@ func (r *onboardRunner) ensureSquad(squad presets.Squad) {
 
 	var result map[string]any
 	if err := r.client.PostJSON(r.ctx, "/api/squads", body, &result); err != nil {
-		r.failures = append(r.failures, fmt.Sprintf("squad %q: %v", squad.Name, err))
-		fmt.Fprintf(os.Stderr, "  ! %s: failed\n", squad.Name)
+		r.failures = append(r.failures, fmt.Sprintf("squad %q: %v", resourceName, err))
+		fmt.Fprintf(os.Stderr, "  ! %s: failed\n", resourceName)
 		return
 	}
 	squadID := strVal(result, "id")
 	r.squadIDs[squad.Name] = squadID
+	if r.squadNames == nil {
+		r.squadNames = map[string]string{}
+	}
+	r.squadNames[squad.Name] = resourceName
 	r.createdSquads++
-	fmt.Fprintf(os.Stderr, "  + %s (%s)\n", squad.Name, squadID)
+	fmt.Fprintf(os.Stderr, "  + %s (%s)\n", resourceName, squadID)
 
 	if squad.Instructions != "" {
 		instructions, missing := presets.ResolveMentions(squad.Instructions, r.lookupMention)
 		for _, placeholder := range missing {
-			r.notes = append(r.notes, fmt.Sprintf("squad %q: unresolved %s", squad.Name, placeholder))
+			r.notes = append(r.notes, fmt.Sprintf("squad %q: unresolved %s", resourceName, placeholder))
 		}
 		var patched map[string]any
 		if err := r.client.PutJSON(r.ctx, "/api/squads/"+squadID, map[string]any{"instructions": instructions}, &patched); err != nil {
-			r.failures = append(r.failures, fmt.Sprintf("squad %q instructions: %v", squad.Name, err))
+			r.failures = append(r.failures, fmt.Sprintf("squad %q instructions: %v", resourceName, err))
 		}
 	}
 
@@ -968,7 +1071,7 @@ func (r *onboardRunner) ensureSquad(squad presets.Squad) {
 		}
 		memberID, ok := r.agentIDs[member.Name]
 		if !ok {
-			r.notes = append(r.notes, fmt.Sprintf("squad %q: member %q is not part of the selection", squad.Name, member.Name))
+			r.notes = append(r.notes, fmt.Sprintf("squad %q: member %q is not part of the selection", resourceName, member.Name))
 			continue
 		}
 		role := member.Role
@@ -978,7 +1081,7 @@ func (r *onboardRunner) ensureSquad(squad presets.Squad) {
 		body := map[string]any{"member_type": "agent", "member_id": memberID, "role": role}
 		var added map[string]any
 		if err := r.client.PostJSON(r.ctx, "/api/squads/"+squadID+"/members", body, &added); err != nil {
-			r.failures = append(r.failures, fmt.Sprintf("squad %q member %q: %v", squad.Name, member.Name, err))
+			r.failures = append(r.failures, fmt.Sprintf("squad %q member %q: %v", resourceName, member.Name, err))
 		}
 	}
 }

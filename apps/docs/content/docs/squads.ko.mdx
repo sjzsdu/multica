@@ -56,11 +56,13 @@ import { SquadDemo } from "@/components/demos/squad-demo";
 
 ## 블랙박스 제품 납품
 
-다음 preset을 설치하면 "黑盒产品交付团队" 스쿼드를 만들거나 재사용합니다.
+다음 preset을 설치하면 선택한 runtime의 블랙박스 제품 납품 스쿼드를 만들거나 재사용합니다.
 
 ```bash
 multica onboard --preset solo-company-blackbox
 ```
+
+onboard는 runtime별로 멱등성을 유지합니다. preset 에이전트 이름이 이미 다른 runtime에 속해 있으면 독립적인 `이름 @ Runtime` 에이전트를 만들고, 함께 설치하는 스쿼드에도 같은 접미사를 붙입니다. 스쿼드 멤버와 workflow 참조는 현재 runtime의 에이전트를 사용하며, 같은 runtime에서 다시 실행하면 이 리소스를 재사용합니다.
 
 아이디어를 설명하는 상위 태스크를 만들어 이 스쿼드에 할당하세요. 태스크가 `backlog`가 아닐 때만 작업이 시작됩니다. 흐름은 제품 정의 → 아키텍처 → 구현 → 배포 사전 검증 → 독립 리뷰 → 통합/배포 → 제품 승인입니다. preset은 활성 하위 태스크를 한 번에 하나만 실행하며, 包公을 독립 리뷰어로, 管仲을 제품 역할로 고정합니다.
 
