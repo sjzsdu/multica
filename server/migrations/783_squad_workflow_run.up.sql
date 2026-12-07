@@ -2,7 +2,7 @@
 -- intentionally application-owned: workflow records must survive issue/squad
 -- cleanup long enough for retries and diagnostics, and the repository forbids
 -- database foreign keys for these domain relationships.
-CREATE TABLE squad_workflow_run (
+CREATE TABLE IF NOT EXISTS squad_workflow_run (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     workspace_id UUID NOT NULL,
     squad_id UUID NOT NULL,
