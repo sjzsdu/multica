@@ -25,6 +25,8 @@ function latestReleaseDate(): Date | undefined {
   return latest ? new Date(latest) : undefined;
 }
 
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const releasedAt = latestReleaseDate();
 

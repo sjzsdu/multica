@@ -90,6 +90,7 @@ import {
 } from "../../runtimes/components/runtime-machines";
 import { useT } from "../../i18n";
 import { githubShortLabel } from "../../common/github-url";
+import { applyGitHubSSHHostAlias } from "./github-ssh-alias";
 import {
   ObjectSection,
   ObjectSectionAction,
@@ -134,6 +135,20 @@ function executionModeOf(
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function inferSingleOnlineLocalDaemonId(runtimes: readonly AgentRuntime[]): string | null {
+  const daemonIds = new Set<string>();
+  for (const runtime of runtimes) {
+    if (
+      runtime.runtime_mode === "local" &&
+      runtime.status === "online" &&
+      runtime.daemon_id
+    ) {
+      daemonIds.add(runtime.daemon_id);
+    }
+  }
+  return daemonIds.size === 1 ? [...daemonIds][0] ?? null : null;
 }
 
 /**
@@ -183,14 +198,30 @@ export function ProjectResourcesSection({
   const others = resources.filter(
     (r) => !isGithubRef(r) && !isLocalDirectoryRef(r),
   );
-  // Picking a folder needs the desktop's daemon_id, so web cannot add one. It
-  // still lists existing folders, and changing their mode or removing them
-  // only rewrites the resource, which works from anywhere.
+  // The desktop picker uses its own daemon. Web can still list and edit every
+  // folder, and can enter a path manually when exactly one online local daemon
+  // owned by the user makes the target unambiguous.
   const desktopMode = isDesktopShell();
-  const canAddFolder = desktopMode && !readOnly;
+  // Web has no Electron preload, so a single online local daemon owned by the
+  // signed-in user is the browser's only unambiguous manual-folder target.
+  const { data: myRuntimes = [] } = useQuery({
+    ...runtimeListOptions(wsId, "me"),
+    enabled: !desktopMode && !readOnly,
+  });
+  const inferredWebDaemonId = desktopMode
+    ? null
+    : inferSingleOnlineLocalDaemonId(myRuntimes);
+  const canAddFolder = (desktopMode || inferredWebDaemonId !== null) && !readOnly;
 
   const daemonStatus = useLocalDaemonStatus();
-  const localDaemonId = daemonStatus.daemonId;
+  const localDaemonId = daemonStatus.daemonId ?? inferredWebDaemonId;
+  // A browser has no local daemon process to report; the inferred daemon is
+  // the one that will receive the folder, so treat it as running.
+  const effectiveDaemonStatus: LocalDaemonStatus = {
+    ...daemonStatus,
+    daemonId: localDaemonId,
+    running: daemonStatus.running || inferredWebDaemonId !== null,
+  };
   // Runtimes only name the machines folders live on, so a project without
   // folders (and a guest who cannot add one) never asks for them.
   const { data: runtimes = [] } = useQuery({
@@ -239,7 +270,8 @@ export function ProjectResourcesSection({
             workspaceRepos={workspace?.repos ?? []}
             canAddFolder={canAddFolder}
             hasCurrentFolder={hasCurrentFolder}
-            daemonStatus={daemonStatus}
+            daemonStatus={effectiveDaemonStatus}
+            desktopMode={desktopMode}
             runtimes={runtimes}
             serverValidatesWorktree={serverValidatesWorktree}
           />
@@ -295,6 +327,7 @@ type PendingFolder = {
   path: string;
   label: string;
   mode: LocalDirectoryExecutionMode;
+  sparsePaths: string;
   /** undefined = unknown (older desktop build); treated as "cannot verify". */
   isGitRepo: boolean | undefined;
 };
@@ -314,6 +347,7 @@ function AddResourceMenu({
   canAddFolder,
   hasCurrentFolder,
   daemonStatus,
+  desktopMode,
   runtimes,
   serverValidatesWorktree,
 }: {
@@ -324,6 +358,7 @@ function AddResourceMenu({
   canAddFolder: boolean;
   hasCurrentFolder: boolean;
   daemonStatus: LocalDaemonStatus;
+  desktopMode: boolean;
   runtimes: AgentRuntime[];
   serverValidatesWorktree: boolean;
 }) {
@@ -340,6 +375,9 @@ function AddResourceMenu({
   const [error, setError] = useState<string | null>(null);
   const daemonId = daemonStatus.daemonId;
   const daemonReady = daemonStatus.running && daemonId !== null;
+  // Manual entry opens the same dialog with no path yet; the path field is the
+  // first thing it asks for.
+  const manualEntry = pending !== null && pending.path === "";
 
   // The server allows one folder per computer, so the entry explains why it
   // is unavailable rather than disappearing.
@@ -351,13 +389,16 @@ function AddResourceMenu({
         ? t(($) => $.resources.add_local_exists)
         : null;
 
-  const attachRepo = async (url: string, ref?: string) => {
+  const attachRepo = async (url: string, ref?: string, ghAccount = "") => {
     try {
       await createResource.mutateAsync({
         resource_type: "github_repo",
-        // Omit the key entirely when empty rather than sending "": an absent
-        // ref is what "use the default branch" looks like on the wire.
-        resource_ref: ref ? { url, ref } : { url },
+        resource_ref: {
+          // Omit the key entirely when empty rather than sending "": an absent
+          // ref is what "use the default branch" looks like on the wire.
+          ...(ref ? { url, ref } : { url }),
+          ...(ghAccount.trim() ? { gh_account: ghAccount.trim() } : {}),
+        },
       });
       toast.success(t(($) => $.resources.toast_attached));
       setRepoOpen(false);
@@ -407,6 +448,7 @@ function AddResourceMenu({
             ? "worktree"
             : "in_place",
         isGitRepo: validation.is_git_repo,
+        sparsePaths: "",
       });
     } catch (err) {
       toast.error(errorMessage(err, t(($) => $.resources.toast_local_pick_failed)));
@@ -415,18 +457,46 @@ function AddResourceMenu({
     }
   };
 
+  // A browser cannot open the desktop picker, so it asks for the path directly.
+  // The server and daemon validate it when the resource is saved or claimed.
+  const beginManualFolder = () => {
+    if (!daemonReady) {
+      toast.error(t(($) => $.resources.local_daemon_offline_hint));
+      return;
+    }
+    setError(null);
+    setPending({
+      path: "",
+      label: "",
+      mode: serverValidatesWorktree && runtimeAdvertisesLocalWorktree(runtimes, daemonId)
+        ? "worktree"
+        : "in_place",
+      isGitRepo: undefined,
+      sparsePaths: "",
+    });
+  };
+
   const addFolder = async () => {
     if (!pending || !daemonId || saving) return;
+    if (manualEntry) {
+      if (!isAbsolutePathLike(pending.path)) {
+        setError(t(($) => $.resources.local_validate_not_absolute));
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
+    const sparsePaths =
+      pending.mode === "worktree" ? parseSparsePathsText(pending.sparsePaths) : [];
     try {
       await createResource.mutateAsync({
         resource_type: "local_directory",
         resource_ref: {
           local_path: pending.path,
           daemon_id: daemonId,
-          label: pending.label,
+          label: pending.label || lastPathPart(pending.path),
           execution_mode: pending.mode,
+          ...(sparsePaths.length > 0 ? { sparse_paths: sparsePaths } : {}),
         },
       });
       toast.success(t(($) => $.resources.toast_local_attached));
@@ -472,7 +542,13 @@ function AddResourceMenu({
             title={t(($) => $.resources.add_local)}
             hint={folderBlocker ?? t(($) => $.resources.add_local_hint)}
             disabled={folderBlocker !== null}
-            onClick={() => void pickFolder()}
+            onClick={() => {
+              if (desktopMode) {
+                void pickFolder();
+              } else {
+                beginManualFolder();
+              }
+            }}
           />
         </DropdownMenuContent>
       </DropdownMenu>
@@ -500,23 +576,53 @@ function AddResourceMenu({
                 {t(($) => $.resources.local_dialog_description)}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex items-center gap-2 rounded-lg border py-2 pr-1.5 pl-2.5">
-              <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-body font-medium">{pending.label}</div>
-                <div className="break-all font-mono text-micro text-muted-foreground">
-                  {pending.path}
-                </div>
+            {manualEntry ? (
+              <div className="space-y-1.5">
+                <label
+                  className="text-caption font-medium text-muted-foreground"
+                  htmlFor="manual-local-directory-path"
+                >
+                  {t(($) => $.resources.manual_local_path_label)}
+                </label>
+                <input
+                  id="manual-local-directory-path"
+                  type="text"
+                  value={pending.path}
+                  autoFocus
+                  onChange={(event) =>
+                    setPending({
+                      ...pending,
+                      path: event.target.value,
+                      label: lastPathPart(event.target.value),
+                    })
+                  }
+                  placeholder={t(($) => $.resources.manual_local_path_placeholder)}
+                  spellCheck={false}
+                  className="h-8 w-full rounded-md border bg-transparent px-2 font-mono text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                />
+                <p className="text-micro text-muted-foreground">
+                  {t(($) => $.resources.manual_local_path_hint)}
+                </p>
               </div>
-              <Button
-                variant="ghost"
-                size="xs"
-                disabled={picking || saving}
-                onClick={() => void pickFolder()}
-              >
-                {t(($) => $.resources.local_dialog_change)}
-              </Button>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border py-2 pr-1.5 pl-2.5">
+                <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-body font-medium">{pending.label}</div>
+                  <div className="break-all font-mono text-micro text-muted-foreground">
+                    {pending.path}
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={picking || saving}
+                  onClick={() => void pickFolder()}
+                >
+                  {t(($) => $.resources.local_dialog_change)}
+                </Button>
+              </div>
+            )}
             <div className="space-y-1.5">
               <div className="text-caption font-medium text-muted-foreground">
                 {t(($) => $.resources.local_dialog_mode_label)}
@@ -530,6 +636,29 @@ function AddResourceMenu({
                 )}
               />
             </div>
+            {pending.mode === "worktree" && (
+              <div className="space-y-1.5">
+                <label
+                  className="text-caption font-medium"
+                  htmlFor="pending-local-directory-sparse-paths"
+                >
+                  {t(($) => $.resources.sparse_paths_label)}
+                </label>
+                <textarea
+                  id="pending-local-directory-sparse-paths"
+                  value={pending.sparsePaths}
+                  onChange={(event) =>
+                    setPending({ ...pending, sparsePaths: event.target.value })
+                  }
+                  placeholder={t(($) => $.resources.sparse_paths_placeholder)}
+                  rows={3}
+                  className="w-full rounded-md border bg-transparent px-2 py-1.5 font-mono text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                />
+                <p className="text-micro text-muted-foreground">
+                  {t(($) => $.resources.sparse_paths_hint)}
+                </p>
+              </div>
+            )}
             {error && <InlineError message={error} />}
             <DialogFooter>
               <Button
@@ -543,7 +672,7 @@ function AddResourceMenu({
               <Button
                 size="sm"
                 onClick={() => void addFolder()}
-                disabled={saving}
+                disabled={saving || (manualEntry && !pending.path.trim())}
                 aria-busy={saving}
               >
                 {t(($) => $.resources.mode_add)}
@@ -713,7 +842,12 @@ function GithubRepoRow({
           <TooltipContent side="top">{ref.url}</TooltipContent>
         </Tooltip>
       }
-      chip={<GithubRefChip resource={resource} readOnly={readOnly} />}
+      chip={
+        <>
+          <GithubRefChip resource={resource} readOnly={readOnly} />
+          {!readOnly && <GithubRepoPreferences resource={resource} />}
+        </>
+      }
       aside={liveDescription ? <span className="truncate">{liveDescription}</span> : undefined}
       menu={
         readOnly ? undefined : (
@@ -777,11 +911,27 @@ function LocalFolderRow({
         </Tooltip>
       }
       chip={
-        <ExecutionModeChip
-          resource={resource}
-          serverValidatesWorktree={serverValidatesWorktree}
-          readOnly={readOnly}
-        />
+        <>
+          <ExecutionModeChip
+            resource={resource}
+            serverValidatesWorktree={serverValidatesWorktree}
+            readOnly={readOnly}
+          />
+          {(resource.resource_ref.sparse_paths?.length ?? 0) > 0 && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className={readOnlyChipClassName}>
+                    {t(($) => $.resources.sparse_badge)}
+                  </span>
+                }
+              />
+              <TooltipContent side="top" className="whitespace-pre-line">
+                {resource.resource_ref.sparse_paths?.join("\n")}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </>
       }
       aside={
         <>
@@ -875,11 +1025,13 @@ function AddRepositoryPanel({
   workspaceRepos: { url: string; description?: string | null }[];
   attachedUrls: Set<string>;
   busy: boolean;
-  onAttach: (url: string, ref?: string) => Promise<void>;
+  onAttach: (url: string, ref?: string, ghAccount?: string) => Promise<void>;
 }) {
   const { t } = useT("projects");
   const [query, setQuery] = useState("");
   const [ref, setRef] = useState("");
+  const [sshHostAlias, setSSHHostAlias] = useState("");
+  const [ghAccount, setGhAccount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const isUrl = looksLikeRepoUrl(query);
   const refInvalid = isUrl && githubRefHasError(ref);
@@ -902,9 +1054,14 @@ function AddRepositoryPanel({
   const submitUrl = async () => {
     const url = query.trim();
     if (!url || refInvalid || submitting) return;
+    const resolved = applyGitHubSSHHostAlias(url, sshHostAlias);
+    if (sshHostAlias.trim() && !resolved.applied) {
+      toast.error(t(($) => $.resources.ssh_alias_invalid_url));
+      return;
+    }
     setSubmitting(true);
     try {
-      await onAttach(url, ref.trim() || undefined);
+      await onAttach(resolved.url, ref.trim() || undefined, ghAccount);
     } finally {
       setSubmitting(false);
     }
@@ -948,6 +1105,34 @@ function AddRepositoryPanel({
             onChange={setRef}
             onSubmit={() => void submitUrl()}
           />
+          <div className="space-y-1">
+            <input
+              type="text"
+              value={sshHostAlias}
+              onChange={(e) => setSSHHostAlias(e.target.value)}
+              aria-label={t(($) => $.resources.ssh_alias_label)}
+              placeholder={t(($) => $.resources.ssh_alias_placeholder)}
+              spellCheck={false}
+              className="h-8 w-full rounded-md border bg-transparent px-2 text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <p className="text-micro text-muted-foreground">
+              {t(($) => $.resources.ssh_alias_hint)}
+            </p>
+          </div>
+          <div className="space-y-1">
+            <input
+              type="text"
+              value={ghAccount}
+              onChange={(e) => setGhAccount(e.target.value)}
+              aria-label={t(($) => $.resources.gh_account_label)}
+              placeholder={t(($) => $.resources.gh_account_placeholder)}
+              spellCheck={false}
+              className="h-8 w-full rounded-md border bg-transparent px-2 text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <p className="text-micro text-muted-foreground">
+              {t(($) => $.resources.gh_account_hint)}
+            </p>
+          </div>
           <Button
             size="sm"
             className="w-full"
@@ -1145,6 +1330,162 @@ function GithubRefChip({ resource, readOnly }: { resource: GithubResource; readO
 
 // ---------------------------------------------------------------------------
 /**
+ * Edits the URL and account of an attached repository. Both are read when a
+ * task is claimed, so changing them does not affect runs already queued.
+ */
+function GithubRepoPreferences({ resource }: { resource: GithubResource }) {
+  const { t } = useT("projects");
+  const updateResource = useUpdateProjectResource(
+    resource.workspace_id,
+    resource.project_id,
+  );
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [url, setUrl] = useState(resource.resource_ref.url);
+  const [ghAccount, setGhAccount] = useState(resource.resource_ref.gh_account ?? "");
+  const [sshHostAlias, setSSHHostAlias] = useState("");
+
+  const handleOpenChange = (next: boolean) => {
+    if (saving) return;
+    setOpen(next);
+    if (next) {
+      setUrl(resource.resource_ref.url);
+      setGhAccount(resource.resource_ref.gh_account ?? "");
+      setSSHHostAlias("");
+      setError(null);
+    }
+  };
+
+  const save = async () => {
+    if (saving) return;
+    const resolved = applyGitHubSSHHostAlias(url.trim(), sshHostAlias);
+    if (!resolved.url) {
+      setError(t(($) => $.resources.ref_error_format));
+      return;
+    }
+    if (sshHostAlias.trim() && !resolved.applied) {
+      setError(t(($) => $.resources.ssh_alias_invalid_url));
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await updateResource.mutateAsync({
+        resourceId: resource.id,
+        // Spread first so every other ref field survives the edit — the server
+        // replaces the whole ref, it does not deep-merge.
+        data: {
+          resource_ref: {
+            ...resource.resource_ref,
+            url: resolved.url,
+            ...(ghAccount.trim() ? { gh_account: ghAccount.trim() } : {}),
+            ...(ghAccount.trim() ? {} : { gh_account: undefined }),
+          },
+        },
+      });
+      toast.success(t(($) => $.resources.toast_github_updated));
+      setOpen(false);
+    } catch (err) {
+      setError(errorMessage(err, t(($) => $.resources.toast_ref_update_failed)));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <TooltipHint label={t(($) => $.resources.github_edit_tooltip)}>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              aria-label={t(($) => $.resources.github_edit_tooltip)}
+            >
+              <Pencil className="size-3" />
+            </button>
+          }
+        />
+      </TooltipHint>
+      <PopoverContent align="start" className="w-96 gap-2 p-3">
+        <div className="space-y-1">
+          <label
+            className="text-caption font-medium text-muted-foreground"
+            htmlFor={`github-repo-url-${resource.id}`}
+          >
+            {t(($) => $.resources.github_remote_url_label)}
+          </label>
+          <input
+            id={`github-repo-url-${resource.id}`}
+            type="url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            spellCheck={false}
+            className="h-8 w-full rounded-md border bg-transparent px-2 text-caption outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            className="text-caption font-medium text-muted-foreground"
+            htmlFor={`github-repo-ssh-alias-${resource.id}`}
+          >
+            {t(($) => $.resources.ssh_alias_label)}
+          </label>
+          <input
+            id={`github-repo-ssh-alias-${resource.id}`}
+            type="text"
+            value={sshHostAlias}
+            onChange={(event) => setSSHHostAlias(event.target.value)}
+            placeholder={t(($) => $.resources.ssh_alias_placeholder)}
+            spellCheck={false}
+            className="h-8 w-full rounded-md border bg-transparent px-2 text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <p className="text-micro text-muted-foreground">
+            {t(($) => $.resources.ssh_alias_hint)}
+          </p>
+        </div>
+        <div className="space-y-1">
+          <label
+            className="text-caption font-medium text-muted-foreground"
+            htmlFor={`github-repo-account-${resource.id}`}
+          >
+            {t(($) => $.resources.gh_account_label)}
+          </label>
+          <input
+            id={`github-repo-account-${resource.id}`}
+            type="text"
+            value={ghAccount}
+            onChange={(event) => setGhAccount(event.target.value)}
+            placeholder={t(($) => $.resources.gh_account_placeholder)}
+            spellCheck={false}
+            className="h-8 w-full rounded-md border bg-transparent px-2 text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <p className="text-micro text-muted-foreground">
+            {t(($) => $.resources.gh_account_hint)}
+          </p>
+        </div>
+        {error && <InlineError message={error} />}
+        <div className="flex justify-end gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setOpen(false)}
+            disabled={saving}
+          >
+            {t(($) => $.resources.ref_cancel)}
+          </Button>
+          <Button size="sm" onClick={() => void save()} disabled={saving}>
+            {t(($) => $.resources.ref_save)}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ---------------------------------------------------------------------------
+/**
  * How runs use a folder, always visible — "direct" included — because it is
  * the first thing someone asks when a task queues (or does not). Picking an
  * option saves it; a server rejection stays inline so the choice can be fixed.
@@ -1168,19 +1509,20 @@ function ExecutionModeChip({
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sparseDraft, setSparseDraft] = useState<string | null>(null);
+
+  const sparsePaths = ref.sparse_paths ?? [];
+  const sparseText = sparseDraft ?? sparsePaths.join("\n");
 
   const handleOpenChange = (next: boolean) => {
     if (saving) return;
     setOpen(next);
     if (next) setError(null);
+    if (!next) setSparseDraft(null);
   };
 
-  const choose = async (next: LocalDirectoryExecutionMode) => {
+  const save = async (next: LocalDirectoryExecutionMode, sparse: string[]) => {
     if (saving) return;
-    if (next === mode) {
-      setOpen(false);
-      return;
-    }
     setSaving(true);
     setError(null);
     try {
@@ -1188,9 +1530,17 @@ function ExecutionModeChip({
         resourceId: resource.id,
         // Spread first so every other ref field survives the edit — the server
         // replaces the whole ref, it does not deep-merge.
-        data: { resource_ref: { ...ref, execution_mode: next } },
+        data: {
+          resource_ref: {
+            ...ref,
+            execution_mode: next,
+            ...(sparse.length > 0 ? { sparse_paths: sparse } : {}),
+            ...(sparse.length === 0 ? { sparse_paths: undefined } : {}),
+          },
+        },
       });
       toast.success(t(($) => $.resources.toast_local_mode_updated));
+      setSparseDraft(null);
       setOpen(false);
     } catch (err) {
       // The most likely failure is the server's daemon-version gate; closing
@@ -1199,6 +1549,15 @@ function ExecutionModeChip({
     } finally {
       setSaving(false);
     }
+  };
+
+  const choose = (next: LocalDirectoryExecutionMode) => {
+    if (saving) return;
+    if (next === mode && sparseDraft === null) {
+      setOpen(false);
+      return;
+    }
+    void save(next, next === "worktree" ? parseSparsePathsText(sparseText) : []);
   };
 
   const badge = (
@@ -1235,9 +1594,39 @@ function ExecutionModeChip({
             daemon has the final say. */}
         <LocalDirectoryModeOptions
           value={mode}
-          onChange={(next) => void choose(next)}
+          onChange={choose}
           unavailableReason={worktreeUnavailableReason(undefined, serverValidatesWorktree)}
         />
+        {mode === "worktree" && (
+          <div className="space-y-1.5">
+            <label
+              className="text-caption font-medium"
+              htmlFor={`local-directory-sparse-paths-${resource.id}`}
+            >
+              {t(($) => $.resources.sparse_paths_label)}
+            </label>
+            <textarea
+              id={`local-directory-sparse-paths-${resource.id}`}
+              value={sparseText}
+              onChange={(event) => setSparseDraft(event.target.value)}
+              placeholder={t(($) => $.resources.sparse_paths_placeholder)}
+              rows={3}
+              className="w-full rounded-md border bg-transparent px-2 py-1.5 font-mono text-caption outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-micro text-muted-foreground">
+                {t(($) => $.resources.sparse_paths_hint)}
+              </p>
+              <Button
+                size="xs"
+                disabled={saving || sparseText === sparsePaths.join("\n")}
+                onClick={() => void save(mode, parseSparsePathsText(sparseText))}
+              >
+                {t(($) => $.resources.ref_save)}
+              </Button>
+            </div>
+          </div>
+        )}
         {error && <InlineError message={error} />}
       </PopoverContent>
     </Popover>
@@ -1296,4 +1685,26 @@ function localValidationMessage(
     default:
       return result.error ?? strings.fallback;
   }
+}
+
+// Paths typed by hand arrive one per line (or comma separated); repeats and
+// blanks are noise, so collapse them here instead of sending them to the daemon.
+function parseSparsePathsText(value: string): string[] {
+  const seen = new Set<string>();
+  for (const part of value.split(/[\n,]/)) {
+    const trimmed = part.trim().replace(/^["']|["']$/g, "");
+    if (trimmed) seen.add(trimmed);
+  }
+  return [...seen];
+}
+
+function isAbsolutePathLike(path: string): boolean {
+  const trimmed = path.trim();
+  return trimmed.startsWith("/") || /^[A-Za-z]:[\\/]/.test(trimmed);
+}
+
+function lastPathPart(path: string): string {
+  const trimmed = path.trim().replace(/[\\/]+$/, "");
+  const index = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return index >= 0 ? trimmed.slice(index + 1) || trimmed : trimmed;
 }

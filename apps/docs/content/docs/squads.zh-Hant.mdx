@@ -36,7 +36,7 @@ import { SquadDemo } from "@/components/demos/squad-demo";
 3. **隊長發一條派活評論。** 評論裡用花名冊給好的 mention markdown `@` 選中的成員。被 `@` 的 AI 代理會入隊一次新執行，被 `@` 的人類成員會收到通知。
 4. **隊長記錄 evaluation**：`multica squad activity <issue-id> <outcome> --reason "..."`。這一行會寫進任務的 activity 時間線，方便人類回溯隊長的每次評估。
 5. **派活輪讓父任務處於 `in_progress`。** 和直接分配給 AI 代理同一套狀態約定：協調小隊就是在推進父任務本身的工作，所以父任務從 `todo` 進入 `in_progress`；派活不等於交付，小隊幹活期間保持不變。
-6. **隊長停下。** 派完活，隊長不親自動手。被派成員有回覆時，隊長會被自動喚醒（小隊開啟[成員直接交接](#協作方式)時除外），決定下一步：繼續派活、上拋給人類、在整體目標達成後把父任務推到 `in_review`，或保持沉默。`done` 留給人工確認或既有整合（例如帶 close intent 的 PR merge）。
+6. **隊長停下。** 派完活，隊長不親自動手。被派成員有回覆時，隊長會被自動喚醒（小隊開啟[成員直接交接](#協作方式)時除外），決定下一步：繼續派活、上拋給人類、在整體目標達成後把父任務推到 `in_review`，或保持沉默。預設情況下，`done` 留給人工確認或既有整合（例如帶 close intent 的 PR merge）；明確 opt-in 的 verdict 強制 pipeline 中，授權產品的 `accept` 是例外。
 
 如果任務仍在 `backlog`，分配本身不會觸發隊長。移出 `backlog` 後才會開始執行。
 
@@ -75,6 +75,31 @@ AI 代理成員在分配給本小隊的任務上領取執行時，Multica 會在
 - 成員的回覆沒有點名下一位負責人。
 
 這些上限是固定的。每次交接都會出現在任務時間軸上，顯示所在輪次；交回隊長時還會註明原因。
+
+## 黑盒產品交付
+
+安裝 preset，建立或複用目前 runtime 的黑盒產品交付小隊：
+
+```bash
+multica onboard --preset solo-company-blackbox
+```
+
+onboard 依 runtime 保持冪等。如果 preset 中的智能體名稱已屬於其他 runtime，會建立獨立的 `名稱 @ Runtime` 智能體，並為隨它安裝的小隊加上相同後綴。小隊成員和 workflow 參照均指向目前 runtime 的智能體；在同一 runtime 重跑會複用這些資源。
+
+建立一個描述想法的父任務並分配給該小隊。任務不在 `backlog` 時才會啟動。流程為產品定義 → 架構 → 實作 → 部署預驗證 → 獨立評審 → 整合/部署 → 產品驗收。preset 同時只執行一個活躍子任務，固定由包公獨立評審、管仲負責產品驗收。
+
+CI、獨立 reviewer approval、PR merge、部署證據和產品 verdict 必須形成伺服器可驗證的持久證據。評論中的 PASS/FAIL 只是說明，不能取代 approval 或 gate；AI 代理也不能直接標記 `done` 或寫入 pipeline metadata 繞過檢查。中間階段不執行最終 gates，最終階段必須證據完整。
+
+review 只能由目前執行配置的 reviewer 呼叫，產品角色使用 verdict：
+
+```bash
+multica issue review <issue-id> <approve|reject> --run <run-id> --round <n> [--reason <text>]
+multica issue verdict <issue-id> <accept|reject> --round <n> [--reason <text>]
+```
+
+reject 必須填寫 `--reason`。`--round` 必須等於目前 `pipeline_round`；缺失或過期會回傳 409，不消耗輪次，也不重新 dispatch。產品 `accept` 會重新驗證全部 gates，再以原子方式完成任務並寫入 `accepted`。
+
+前三次 reject 可啟動返工；下一次 reject 進入 `escalated` 並停止自動 dispatch。此後只有真實的人類工作區成員才能接管並手動完成，machine credential 不算。人工完成保留 `escalated`，不會寫成 `accepted`。
 
 ## 隊長的再次觸發時機
 

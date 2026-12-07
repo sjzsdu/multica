@@ -17,6 +17,7 @@ import type {
   AgentBuilderSessionSummary,
   Attachment,
   AutopilotRun,
+  StorageMigrationStatus,
   BillingBalance,
   BillingBatchesPage,
   BillingCheckoutSessionStatus,
@@ -121,6 +122,7 @@ import type {
   SkillVersion,
   SkillVersionSummary,
   Squad,
+  SquadWorkflowRun,
   TimelineEntry,
   User,
   WebhookDelivery,
@@ -2957,6 +2959,58 @@ const SquadMemberPreviewSchema = z.object({
   role: z.string().default(""),
 }).loose();
 
+const SquadWorkflowPipelineSchema = z.object({
+  max_rounds: z.number().int().min(1),
+  product_agent_id: z.string().default(""),
+}).loose();
+
+export const SquadWorkflowPolicySchema = z.object({
+  mode: z.enum(["manual", "staged", "delivery"]).default("manual"),
+  max_active_children: z.number().int().min(0).default(0),
+  child_completion_signal: z.enum(["terminal_only", "review_ready"]).default("terminal_only"),
+  auto_promote_stage: z.boolean().default(false),
+  auto_finalize_parent: z.boolean().default(false),
+  require_tests: z.boolean().default(false),
+  require_review: z.boolean().default(false),
+  require_merge: z.boolean().default(false),
+  merge_mode: z.enum(["human", "integrator", "pr_close_intent"]).default("human"),
+  human_approval_required: z.boolean().default(true),
+  final_gates_only: z.boolean().default(false),
+  review_agent_id: z.string().default(""),
+  require_pipeline_verdict: z.boolean().default(false),
+  pipeline: SquadWorkflowPipelineSchema.nullable().default(null).catch(null),
+}).loose();
+
+export const SquadWorkflowApprovalSchema = z.object({
+  id: z.string(),
+  closed_stage: z.number().int(),
+  pipeline_round: z.number().int().min(0).catch(0).default(0),
+  gate: z.enum(["tests", "review", "merge", "human_approval"]),
+  approved: z.boolean(),
+  approved_by_type: z.string(),
+  approved_by_id: z.string(),
+  note: z.string().optional(),
+  approved_at: z.string(),
+}).loose();
+
+export const SquadWorkflowRunSchema = z.object({
+  id: z.string(),
+  squad_id: z.string(),
+  parent_issue_id: z.string(),
+  closed_stage: z.number().int(),
+  next_stage: z.number().int(),
+  state: z.string(),
+  gate_snapshot: z.record(z.string(), z.unknown()).default({}),
+  attempt_count: z.number().int().default(0),
+  next_attempt_at: z.string(),
+  last_error: z.string().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  approvals: z.array(SquadWorkflowApprovalSchema).default([]),
+}).loose();
+export const SquadWorkflowRunListSchema = z.array(SquadWorkflowRunSchema);
+export const EMPTY_SQUAD_WORKFLOW_RUN_LIST: SquadWorkflowRun[] = [];
+
 export const SquadSchema = z.object({
   id: z.string(),
   workspace_id: z.string(),
@@ -2976,6 +3030,22 @@ export const SquadSchema = z.object({
   member_preview: z.array(SquadMemberPreviewSchema).default([]),
   // Older backends predate handoff modes; they always routed through the leader.
   handoff_mode: z.enum(["leader", "direct"]).catch("leader").default("leader"),
+  workflow: SquadWorkflowPolicySchema.default({
+    mode: "manual",
+    max_active_children: 0,
+    child_completion_signal: "terminal_only",
+    auto_promote_stage: false,
+    auto_finalize_parent: false,
+    require_tests: false,
+    require_review: false,
+    require_merge: false,
+    merge_mode: "human",
+    human_approval_required: true,
+    final_gates_only: false,
+    review_agent_id: "",
+    require_pipeline_verdict: false,
+    pipeline: null,
+  }),
 }).loose();
 
 export const SquadListSchema = z.array(SquadSchema);
@@ -2996,6 +3066,22 @@ export const EMPTY_SQUAD: Squad = {
   member_count: 0,
   member_preview: [],
   handoff_mode: "leader",
+  workflow: {
+    mode: "manual",
+    max_active_children: 0,
+    child_completion_signal: "terminal_only",
+    auto_promote_stage: false,
+    auto_finalize_parent: false,
+    require_tests: false,
+    require_review: false,
+    require_merge: false,
+    merge_mode: "human",
+    human_approval_required: true,
+    final_gates_only: false,
+    review_agent_id: "",
+    require_pipeline_verdict: false,
+    pipeline: null,
+  },
 };
 
 // Squad member status — backs the Squad detail page's Members tab. status
@@ -5113,6 +5199,20 @@ export const WorkspaceSystemWakeupSchema = z.object({
   builtin_instruction: z.string().default(""), customized: z.number().int().nonnegative().default(0),
 });
 
+/** settings.fallback_runtime on the singleton system_config row. Older
+ *  backends omit the key entirely, which reads as "no global fallback". */
+export const SystemFallbackRuntimeSchema = z.object({
+  fallback_runtime: z
+    .object({
+      runtime_id: z.string(),
+      model: z.string().optional(),
+      thinking_level: z.string().optional(),
+      service_tier: z.string().optional(),
+    })
+    .nullable()
+    .default(null),
+}).default({ fallback_runtime: null });
+
 export const IssueWakeupSummaryRowSchema = IssueWakeupSchema.pick({
   id: true, issue_id: true, agent_id: true, agent_name: true, kind: true, mode: true,
   event_types: true, filter_task_id: true, filter_agent_name: true, interval_seconds: true,
@@ -5394,3 +5494,60 @@ export const WorkspaceListItemSchema = z.object({
 export const WorkspacePinnedSchema = z.object({
   pinned_at: z.iso.datetime({ offset: true }).nullable().catch(null),
 });
+
+// Storage migration (local disk → configured object store, self-hosted
+// cutover). Lenient with defaults so an older server — which answers the
+// endpoint with an error body — parses to available=false and hides the UI
+// instead of rendering garbage counters.
+export const StorageMigrationFailureSchema = z
+  .object({
+    kind: z.string().catch(""),
+    id: z.string().catch(""),
+    url: z.string().catch(""),
+    error: z.string().catch(""),
+  })
+  .passthrough();
+
+export const StorageMigrationStateSchema = z
+  .object({
+    running: z.boolean().catch(false),
+    total: z.number().catch(0),
+    migrated: z.number().catch(0),
+    failed: z.number().catch(0),
+    local_cleaned: z.number().catch(0),
+    // Bounded server-side; dropped_failures counts anything past the cap.
+    failures: z.array(StorageMigrationFailureSchema).catch([]),
+    dropped_failures: z.number().catch(0),
+    started_at: z.string().nullish().catch(undefined),
+    finished_at: z.string().nullish().catch(undefined),
+  })
+  .passthrough();
+
+export const StorageMigrationStatusSchema = z
+  .object({
+    available: z.boolean().catch(false),
+    pending: z
+      .object({
+        pending_attachments: z.number().catch(0),
+        pending_avatars: z.number().catch(0),
+      })
+      .passthrough()
+      .nullish()
+      .catch(undefined),
+    state: StorageMigrationStateSchema.nullish().catch(undefined),
+  })
+  .passthrough();
+
+export const EMPTY_STORAGE_MIGRATION_STATUS: StorageMigrationStatus = {
+  available: false,
+};
+
+export const StartStorageMigrationResponseSchema = z
+  .object({
+    started: z.boolean(),
+  })
+  .passthrough();
+
+export const EMPTY_START_STORAGE_MIGRATION_RESPONSE: { started: boolean } = {
+  started: false,
+};

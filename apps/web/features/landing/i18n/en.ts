@@ -13,7 +13,7 @@ export function createEnDict(): LandingDict {
       {
         question: "What coding agents does Multica support?",
         answer:
-          "Multica supports 31 coding tools out of the box: Amp, Antigravity, Claude Code, CodeBuddy, CodeArts, Codex, Copilot, Cursor, DeepSeek Harness, DevEco Code, Devin CLI, Dim, Factory Droid, Grok, Hermes, Kimi, Kiro CLI, MiniMax Code, Muse Code, Oh-My-Pi, OpenClaw, OpenCode, Pi, Qoder, Qoder CN, Qwen Code, QwenPaw, Reasonix, Trae CLI, ZeroClaw, and ZCode. The daemon auto-detects whichever CLIs you already have installed and registers a runtime for each one. Since the source code is public, you can also add your own backends. Self-hosted deployments can also configure Qoder Cloud Agents as a managed remote runtime for issue runs, using a Qoder PAT and an existing agent in Qoder Cloud Agents.",
+          "Multica supports 33 coding tools out of the box: Amp, Antigravity, Claude Code, CodeBuddy, CodeArts, Codex, Copilot, Cursor, DeepSeek Harness, DevEco Code, Devin CLI, Dim, Factory Droid, Grok, Hermes, jcode, Kimi, Kiro CLI, MiniMax Code, Muse Code, Oh-My-Pi, OpenClaude, OpenClaw, OpenCode, Pi, Qoder, Qoder CN, Qwen Code, QwenPaw, Reasonix, Trae CLI, ZeroClaw, and ZCode. The daemon auto-detects whichever CLIs you already have installed and registers a runtime for each one. Since the source code is public, you can also add your own backends. Self-hosted deployments can also configure Qoder Cloud Agents as a managed remote runtime for issue runs, using a Qoder PAT and an existing agent in Qoder Cloud Agents.",
       },
       {
         question: "Do I need to self-host, or is there a cloud version?",
@@ -1732,7 +1732,7 @@ export function createEnDict(): LandingDict {
           "Agent and Issue activity stays correctly authorized and ordered.",
           "New chats and project work stay in the right workspace context.",
           "Self-hosted health checks and concurrent local work stay reliable.",
-          "Hermes, Kimi, and Pi now handle runtime failures more reliably.",
+          "Hermes, jcode, Kimi, and Pi now handle runtime failures more reliably.",
           "Purchase quotes and archived Inbox counts now recover correctly.",
         ],
       },
@@ -3390,7 +3390,7 @@ export function createEnDict(): LandingDict {
         changes: [],
         features: [
           "Antigravity CLI is now a supported coding runtime",
-          "Agent settings now include MCP configuration for Hermes, Kimi, and Kiro",
+          "Agent settings now include MCP configuration for Hermes, jcode, Kimi, and Kiro",
           "Self-hosted admins can turn off self-service workspace creation",
           "Desktop local runtimes can renew access tokens before they expire",
         ],

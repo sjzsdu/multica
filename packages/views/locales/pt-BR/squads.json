@@ -82,7 +82,8 @@
     "recent_work": "Trabalho recente",
     "recent_work_empty": "Nenhuma tarefa foi atribuída a este squad ainda.",
     "member_menu": "Ações para {{name}}",
-    "working_on": "Trabalhando em"
+    "working_on": "Trabalhando em",
+    "workflow": "Fluxo de trabalho"
   },
   "details": {
     "leader": "Líder",
@@ -119,7 +120,8 @@
     "leader_update_failed": "Falha ao atualizar líder",
     "archive_failed": "Falha ao arquivar squad",
     "instructions_saved": "Instruções salvas",
-    "update_failed": "Falha ao salvar"
+    "update_failed": "Falha ao salvar",
+    "workflow_settings_saved": "Configurações do fluxo de trabalho salvas"
   },
   "profile_card": {
     "unavailable": "Squad indisponível",
@@ -136,6 +138,30 @@
     "unsaved_changes": "Alterações não salvas",
     "save_button": "Salvar",
     "placeholder": "ex.: Comece sempre escrevendo um teste que falhe. Prefira commits pequenos e atômicos."
+  },
+  "workflow_tab": {
+    "title": "Política de fluxo de trabalho",
+    "description": "Controle como este squad avança o trabalho filho e encerra a tarefa pai.",
+    "mode_label": "Modo",
+    "mode_manual": "Manual",
+    "mode_staged": "Por etapas",
+    "mode_delivery": "Entrega",
+    "max_active_children_label": "Máximo de filhos ativos",
+    "unlimited_hint": "0 significa ilimitado.",
+    "auto_promote_label": "Promover etapas automaticamente",
+    "auto_promote_description": "Inicia a próxima etapa quando a etapa atual passa nos seus portões.",
+    "auto_finalize_label": "Mover a tarefa pai para Em revisão automaticamente",
+    "auto_finalize_description": "Move a tarefa pai para Em revisão depois que todas as etapas e portões passam; nunca marca a tarefa pai como Concluída.",
+    "require_tests_label": "Exigir testes",
+    "require_tests_description": "É preciso um sinal de teste ou verificação aprovado antes da promoção.",
+    "require_review_label": "Exigir revisão",
+    "require_review_description": "É preciso um sinal de revisão ou aprovação de revisão humana.",
+    "require_merge_label": "Exigir merge",
+    "require_merge_description": "É preciso uma alteração mesclada ou a política de merge selecionada.",
+    "human_approval_label": "Exigir aprovação humana",
+    "human_approval_description": "Pausa o fluxo até que um membro aprove a etapa.",
+    "changes_hint": "As alterações valem para novas transições e novas tentativas do fluxo.",
+    "save_button": "Salvar"
   },
   "scope": {
     "mine": "Meus squads",

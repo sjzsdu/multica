@@ -4,6 +4,12 @@ export type { Issue, IssueStatus, BuiltInIssueStatus, IssuePriority, IssueAssign
   IssueUnread,
 } from "./issue";
 export type {
+  StorageMigrationFailure,
+  StorageMigrationPending,
+  StorageMigrationState,
+  StorageMigrationStatus,
+} from "./storage-migration";
+export type {
   IssueStatusCategory,
   IssueStatusEntry,
   IssueStatusIcon,
@@ -31,6 +37,7 @@ export type {
 } from "./issue-workflow";
 export type {
   Agent,
+  AgentFallbackRuntimeEntry,
   AgentConversationStarter,
   AgentStatus,
   AgentRuntimeMode,
@@ -124,6 +131,7 @@ export type {
   RuntimeLocalSkillsResult,
   RuntimeLocalSkillImportResult,
   IssueUsageSummary,
+  SystemFallbackRuntime,
   MikaBootstrapResponse,
 } from "./agent";
 export { RUNTIME_PROFILE_PROTOCOL_FAMILIES, RUNTIME_PROFILE_RUNTIME_TYPES } from "./agent";
@@ -411,6 +419,13 @@ export type {
   SquadHandoffMode,
   SquadBrief,
   SquadBriefsResponse,
+  SquadWorkflowMode,
+  SquadWorkflowCompletionSignal,
+  SquadWorkflowMergeMode,
+  SquadWorkflowPolicy,
+  SquadWorkflowGate,
+  SquadWorkflowApproval,
+  SquadWorkflowRun,
 } from "./squad";
 export { SQUAD_HANDOFF_ROUND_LIMIT, SQUAD_HANDOFF_DAILY_LIMIT } from "./squad";
 export type {

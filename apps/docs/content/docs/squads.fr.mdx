@@ -36,7 +36,7 @@ Lorsqu'une tâche qui n'est pas dans À planifier est assignée à un squad, Mul
 3. **Le chef publie un commentaire de délégation.** Le commentaire mentionne avec `@` le ou les membres choisis, en reprenant exactement le markdown de mention fourni par le roster. Chaque agent mentionné reçoit une nouvelle exécution, et chaque membre humain mentionné reçoit une notification.
 4. **Le chef consigne son évaluation** via `multica squad activity <issue-id> action --reason "..."`. Cela ajoute une entrée dans la chronologie d'activité de la tâche, afin que les humains voient que le chef a bien évalué le déclencheur.
 5. **Le tour de répartition laisse la tâche parente en `in_progress`.** Même contrat de statut géré par l'agent que pour une assignation directe à un agent — coordonner le squad revient à traiter la demande de la tâche parente, qui passe donc de `todo` à `in_progress` ; répartir le travail entre les membres n'est pas une livraison, donc elle y reste pendant que le squad travaille.
-6. **Le chef s'arrête.** Le chef ne réalise pas lui-même l'implémentation. Lorsque le membre délégué publie un retour — ou lorsqu'une sous-tâche ou une barrière d'étape se ferme — le chef est redéclenché (sauf si le squad laisse [les membres se passer la main](#mode-de-collaboration)) pour lire la mise à jour et, au choix, déléguer l'étape suivante, escalader, passer la tâche parente en `in_review` une fois l'objectif global atteint, ou rester silencieux. `done` est laissé à un relecteur humain ou aux intégrations existantes (par exemple une PR avec intention de fermeture qui est fusionnée).
+6. **Le chef s'arrête.** Le chef ne réalise pas lui-même l'implémentation. Lorsque le membre délégué publie un retour — ou lorsqu'une sous-tâche ou une barrière d'étape se ferme — le chef est redéclenché (sauf si le squad laisse [les membres se passer la main](#mode-de-collaboration)) pour lire la mise à jour et, au choix, déléguer l'étape suivante, escalader, passer la tâche parente en `in_review` une fois l'objectif global atteint, ou rester silencieux. Par défaut, `done` est laissé à un relecteur humain ou aux intégrations existantes (par exemple une PR avec intention de fermeture qui est fusionnée). L'exception est un `accept` produit autorisé dans un pipeline avec verdict obligatoire explicitement activé.
 
 Si la tâche est dans **À planifier**, le chef n'est pas déclenché : À planifier est une zone d'attente, selon la même règle que pour une assignation directe à un agent.
 
@@ -75,6 +75,31 @@ Avec **Les membres se passent la main**, la tâche revient au chef lorsque :
 - la réponse d'un membre ne désigne pas le responsable suivant.
 
 Ces limites sont fixes. Chaque passation apparaît dans la chronologie de la tâche, avec son tour et, quand la tâche revient au chef, la raison.
+
+## Livraison produit en boîte noire
+
+Installez le preset, qui crée ou réutilise le squad de livraison produit en boîte noire pour le runtime sélectionné :
+
+```bash
+multica onboard --preset solo-company-blackbox
+```
+
+L'onboarding est idempotent par runtime. Si le nom d'un agent du preset appartient déjà à un autre runtime, un agent indépendant `Nom @ Runtime` est créé et le squad installé avec lui reçoit le même suffixe. Les membres du squad et les références du workflow utilisent les agents du runtime actuel ; une nouvelle exécution sur le même runtime réutilise ces ressources.
+
+Créez une tâche parente décrivant votre idée et assignez-la à ce squad. Le travail ne démarre que si la tâche n'est pas dans `backlog`. Le déroulement est : définition du produit → architecture → implémentation → prévalidation du déploiement → révision indépendante → intégration/déploiement → acceptation produit. Le preset exécute une seule sous-tâche active à la fois, avec 包公 comme réviseur indépendant fixe et 管仲 dans le rôle produit.
+
+La CI, l'approbation du réviseur indépendant, la fusion de la PR, les preuves de déploiement et le verdict produit doivent constituer des preuves persistantes vérifiables par le serveur. Les commentaires PASS/FAIL sont seulement explicatifs et ne remplacent ni une approbation ni un gate ; les agents ne peuvent pas marquer directement la tâche `done` ni écrire des métadonnées de pipeline pour les contourner. Les étapes intermédiaires ignorent les gates finaux, tandis que l'étape finale exige des preuves complètes.
+
+Seul l'agent de révision configuré sur l'exécution courante peut utiliser review. Le rôle produit enregistre le verdict :
+
+```bash
+multica issue review <issue-id> <approve|reject> --run <run-id> --round <n> [--reason <text>]
+multica issue verdict <issue-id> <accept|reject> --round <n> [--reason <text>]
+```
+
+Un rejet exige `--reason`. `--round` doit correspondre au `pipeline_round` actuel ; un tour absent ou obsolète renvoie 409, ne consomme aucun tour et ne redéclenche pas de dispatch. L'`accept` produit revérifie tous les gates, puis termine la tâche et enregistre `accepted` de façon atomique.
+
+Les trois premiers rejets peuvent lancer une reprise. Le rejet suivant enregistre `escalated` et arrête les dispatches automatiques. Seul un membre humain réel de l'espace de travail peut ensuite prendre le relais et terminer manuellement la tâche ; les identifiants machine ne comptent pas. Une terminaison manuelle conserve `escalated` au lieu d'enregistrer `accepted`.
 
 ## Règles de redéclenchement du chef
 

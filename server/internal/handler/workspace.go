@@ -1860,6 +1860,12 @@ func (h *Handler) deleteWorkspaceDataTimed(ctx context.Context, wsID pgtype.UUID
 			run:  func() error { return qtx.DeleteWorkspaceConnections(ctx, wsID) },
 		},
 		{
+			// Squad workflow rows carry no foreign key by project rule; sweep
+			// them before the squads and issues they reference are deleted.
+			name: "delete squad workflow data",
+			run:  func() error { return qtx.DeleteWorkspaceSquadWorkflowData(ctx, wsID) },
+		},
+		{
 			name: "delete squads and skills",
 			run:  func() error { return qtx.DeleteWorkspaceSquadsAndSkills(ctx, wsID) },
 		},
