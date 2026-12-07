@@ -1400,7 +1400,7 @@ function GithubRepoPreferences({ resource }: { resource: GithubResource }) {
           render={
             <button
               type="button"
-              className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
               aria-label={t(($) => $.resources.github_edit_tooltip)}
             >
               <Pencil className="size-3" />
