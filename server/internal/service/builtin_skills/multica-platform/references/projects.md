@@ -129,6 +129,11 @@ run in place. Saving `worktree` is refused (HTTP 422, code
 advertise the capability — the fix is updating the Multica app there, then
 retrying. Pass an empty value to clear it back to the default.
 
+A project that exposes a `local_directory` but no `github_repo` is always
+local-only: do not infer a workspace remote, push, create or update a PR, or
+merge remote work for it. Ask the user to attach the intended GitHub repository
+before remote delivery.
+
 ## Archived projects
 
 Archiving is separate from status: a `completed` or `cancelled` project can be
