@@ -43,6 +43,7 @@ func TestReasonStringWireValues(t *testing.T) {
 		{ReasonAgentProviderCapacityOrRateLimit, "agent_error.provider_capacity_or_rate_limit"},
 		{ReasonAgentProviderServerError, "agent_error.provider_server_error"},
 		{ReasonAgentProviderNetwork, "agent_error.provider_network"},
+		{ReasonAgentProviderContentFilter, "agent_error.provider_content_filter"},
 		{ReasonAgentProcessFailure, "agent_error.process_failure"},
 		{ReasonAgentEmptyOrUnparseableOutput, "agent_error.empty_or_unparseable_output"},
 		{ReasonAgentTimeout, "agent_error.agent_timeout"},
@@ -54,7 +55,7 @@ func TestReasonStringWireValues(t *testing.T) {
 		{ReasonAgentUnknown, "agent_error.unknown"},
 	}
 
-	if got, want := len(cases), 32; got != want {
+	if got, want := len(cases), 33; got != want {
 		t.Fatalf("constant count = %d, want %d (canonical taxonomy size)", got, want)
 	}
 
@@ -105,6 +106,7 @@ func TestIsAgentError(t *testing.T) {
 		ReasonAgentProviderCapacityOrRateLimit,
 		ReasonAgentProviderServerError,
 		ReasonAgentProviderNetwork,
+		ReasonAgentProviderContentFilter,
 		ReasonAgentProcessFailure,
 		ReasonAgentEmptyOrUnparseableOutput,
 		ReasonAgentTimeout,
@@ -132,8 +134,8 @@ func TestAllReasonsContents(t *testing.T) {
 	t.Parallel()
 
 	got := AllReasons()
-	if len(got) != 32 {
-		t.Fatalf("AllReasons() returned %d entries, want 32", len(got))
+	if len(got) != 33 {
+		t.Fatalf("AllReasons() returned %d entries, want 33", len(got))
 	}
 
 	seen := make(map[Reason]bool, len(got))
@@ -153,8 +155,8 @@ func TestAllReasonsContents(t *testing.T) {
 	if platformCount != 18 {
 		t.Errorf("AllReasons(): platform-side count = %d, want 18", platformCount)
 	}
-	if agentCount != 14 {
-		t.Errorf("AllReasons(): agent-side count = %d, want 14", agentCount)
+	if agentCount != 15 {
+		t.Errorf("AllReasons(): agent-side count = %d, want 15", agentCount)
 	}
 
 	// Sanity-check that every constant declared at package level
