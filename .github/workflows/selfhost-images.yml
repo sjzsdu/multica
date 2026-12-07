@@ -4,9 +4,12 @@ name: Build and Push Self-Host Images
 # 供 deploy 仓库的 multica/ 服务 pull(sjzsdu/multica-backend、sjzsdu/multica-web)。
 #
 # 触发方式(参考 EventTraderApi 的 deploy.yml):
-#   1. 推送 main 分支 → latest + sha-<短SHA>
-#   2. 推送 v* 标签 → latest + v0.6.2
-#   3. Actions 页面手动触发(workflow dispatch),可自定义版本号
+#   1. 推送 v* 标签 → latest + v0.6.2
+#   2. Actions 页面手动触发(workflow dispatch),可自定义版本号
+#
+# 主分支 push 只跑 .github/workflows/ci.yml(含 mobile-verify、
+# migration-numbers 两个 path-filtered 子集),不再推镜像。tag push 同时
+# 触发本 workflow 与 release.yml,发布物和镜像按各自的 concurrency 独立。
 #
 # 必需的仓库 Secrets(sjzsdu/multica → Settings → Secrets and variables → Actions):
 #   DOCKERHUB_USERNAME  Docker Hub 用户名(sjzsdu)
@@ -14,8 +17,6 @@ name: Build and Push Self-Host Images
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
   workflow_dispatch:
