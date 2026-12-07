@@ -665,6 +665,9 @@ func enableOptInPipeline(t *testing.T, f pipelineFixture) {
 }
 
 func withPipelineActor(req *http.Request, f pipelineFixture, actor string) *http.Request {
+	// Machine actors the server can still authenticate: an agent run and its
+	// task token. The mcn_ cloud PAT source was removed with the Cloud Runtime
+	// node proxy, so it is no longer part of this matrix.
 	switch actor {
 	case "agent", "task_token":
 		req.Header.Set("X-Agent-ID", f.agentID)
@@ -672,8 +675,6 @@ func withPipelineActor(req *http.Request, f pipelineFixture, actor string) *http
 		if actor == "task_token" {
 			req.Header.Set("X-Actor-Source", "task_token")
 		}
-	case "cloud_pat":
-		req.Header.Set("X-Actor-Source", "cloud_pat")
 	}
 	return req
 }
@@ -735,7 +736,7 @@ func TestPipelineCompletionGuard_RejectsMachineSingleUpdates(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")
 	}
-	for _, actor := range []string{"agent", "task_token", "cloud_pat"} {
+	for _, actor := range []string{"agent", "task_token"} {
 		t.Run(actor, func(t *testing.T) {
 			f := newPipelineFixture(t, 2)
 			enableOptInPipeline(t, f)
@@ -789,7 +790,7 @@ func TestPipelineCompletionGuard_EscalatedMachinesCannotTakeOver(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")
 	}
-	for _, actor := range []string{"agent", "task_token", "cloud_pat"} {
+	for _, actor := range []string{"agent", "task_token"} {
 		t.Run(actor, func(t *testing.T) {
 			f := newPipelineFixture(t, 2)
 			enableOptInPipeline(t, f)
@@ -874,7 +875,7 @@ func TestPipelineMetadataGuard_OptInRejectsMachinesAndAllowsHuman(t *testing.T) 
 	dbfx.Exec(t, `UPDATE issue SET metadata = $2 WHERE id = $1`, f.issueID,
 		`{"pipeline_round":1,"pipeline_status":"rejected"}`)
 
-	for _, actor := range []string{"agent", "task_token", "cloud_pat"} {
+	for _, actor := range []string{"agent", "task_token"} {
 		for _, key := range []string{pipelineRoundMetadataKey, pipelineStatusMetadataKey} {
 			t.Run(actor+" set "+key, func(t *testing.T) {
 				callPipelineMetadataMutation(t, f, http.MethodPut, f.issueID, key, actor, "forged").
@@ -919,9 +920,9 @@ func TestPipelineMetadataGuard_NonOptInRemainsUnchanged(t *testing.T) {
 	t.Run("ordinary issue machine credential", func(t *testing.T) {
 		f := newPipelineFixture(t, 0)
 		ordinaryID := createMetadataTestIssue(t, "Ordinary pipeline metadata control")
-		callPipelineMetadataMutation(t, f, http.MethodPut, ordinaryID, pipelineStatusMetadataKey, "cloud_pat", "waiting").
+		callPipelineMetadataMutation(t, f, http.MethodPut, ordinaryID, pipelineStatusMetadataKey, "agent", "waiting").
 			Want(http.StatusOK)
-		callPipelineMetadataMutation(t, f, http.MethodDelete, ordinaryID, pipelineStatusMetadataKey, "cloud_pat", nil).
+		callPipelineMetadataMutation(t, f, http.MethodDelete, ordinaryID, pipelineStatusMetadataKey, "agent", nil).
 			Want(http.StatusOK)
 	})
 	t.Run("opt-in squad child agent", func(t *testing.T) {
