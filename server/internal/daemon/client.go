@@ -220,6 +220,7 @@ func daemonCommonCapabilities() []string {
 		protocol.DaemonCapabilityCoalescedCommentsV1,
 		protocol.DaemonCapabilityLocalWorktreeV1,
 		protocol.DaemonCapabilitySourceContextQuickCreateV1,
+		protocol.DaemonCapabilityLocalSparseWorktreeV1,
 		protocol.DaemonCapabilityRPCV1,
 		protocol.DaemonCapabilityPlatformSkillV1,
 		protocol.DaemonCapabilityCheckoutKeepsWorkV1,
@@ -697,7 +698,17 @@ func (c *Client) CompleteTask(ctx context.Context, taskID, output, branchName, s
 }
 
 func (c *Client) completeTaskWithRetrySchedule(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir string, schedule []time.Duration) error {
+	return c.completeTaskWithRetryScheduleAt(ctx, taskID, output, branchName, sessionID, workDir, sessionRolloutMissing, retiredSessionID, durableWorkDir, "", schedule)
+}
+
+// completeTaskWithRetryScheduleAt sends this delivery's claim generation so the
+// server can revoke only tokens minted at or before it, instead of every token
+// ever minted for the task.
+func (c *Client) completeTaskWithRetryScheduleAt(ctx context.Context, taskID, output, branchName, sessionID, workDir string, sessionRolloutMissing bool, retiredSessionID, durableWorkDir, dispatchedAt string, schedule []time.Duration) error {
 	body := map[string]any{"output": output}
+	if dispatchedAt != "" {
+		body["dispatched_at"] = dispatchedAt
+	}
 	if branchName != "" {
 		body["branch_name"] = branchName
 	}
@@ -855,6 +866,7 @@ func (c *Client) failTaskWithRetrySchedule(ctx context.Context, report terminalT
 		SessionRolloutMissing: report.sessionRolloutMissing,
 		RetiredSessionID:      report.retiredSessionID,
 		NoToolCallsStarted:    report.noToolCallsStarted,
+		DispatchedAt:          report.dispatchedAt,
 	}
 	// Older servers automatically replay a provider_network failure. Keep the
 	// original server-error label on the wire when the turn cannot be verified.
@@ -1569,6 +1581,24 @@ func (c *Client) getJSONWithToken(ctx context.Context, path, token string, respB
 		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(respBody)
+}
+
+// TaskTokenWhoami is the read-only identity a mat_ token is bound to.
+type TaskTokenWhoami struct {
+	TaskID      string `json:"task_id"`
+	AgentID     string `json:"agent_id"`
+	WorkspaceID string `json:"workspace_id"`
+}
+
+// GetTaskTokenWhoami asks the server which task a task-scoped token belongs to.
+// It uses the token under inspection, not the daemon credential, so a reused
+// or misrouted MULTICA_TOKEN cannot pass by authenticating as the daemon.
+func (c *Client) GetTaskTokenWhoami(ctx context.Context, token string) (TaskTokenWhoami, error) {
+	var out TaskTokenWhoami
+	if err := c.getJSONWithToken(ctx, "/api/task-token/whoami", token, &out); err != nil {
+		return TaskTokenWhoami{}, err
+	}
+	return out, nil
 }
 
 // postJSONWithToken is getJSONWithToken's write counterpart, for the daemon's

@@ -21,7 +21,7 @@ export function createKoDict(): LandingDict {
         {
           question: "Multica는 어떤 코딩 에이전트를 지원하나요?",
           answer:
-            "Multica는 Antigravity, Claude Code, Codex, Amp, CodeBuddy, CodeArts, Copilot, Cursor, DeepSeek Harness, DevEco Code, Devin CLI, Dim, Factory Droid, Grok, Hermes, Kimi, Kiro CLI, MiniMax Code, Muse Code, Oh-My-Pi, OpenClaw, OpenCode, Pi, Qoder, Qoder CN, Qwen Code, QwenPaw, Reasonix, Trae CLI, ZeroClaw, ZCode 등 31개 코딩 도구를 기본 지원합니다. 데몬이 이미 설치된 CLI를 자동으로 찾아 각각 런타임으로 등록합니다. 소스 코드가 공개되어 있으므로 직접 백엔드를 추가할 수도 있습니다. 셀프 호스팅에서는 Qoder PAT와 Qoder Cloud Agents의 기존 에이전트를 사용하여 태스크 실행용 관리형 원격 런타임으로 Qoder Cloud Agents를 설정할 수 있습니다.",
+            "Multica는 Amp, Antigravity, Claude Code, CodeBuddy, CodeArts, Codex, Copilot, Cursor, DeepSeek Harness, DevEco Code, Devin CLI, Dim, Factory Droid, Grok, Hermes, jcode, Kimi, Kiro CLI, MiniMax Code, Muse Code, Oh-My-Pi, OpenClaude, OpenClaw, OpenCode, Pi, Qoder, Qoder CN, Qwen Code, QwenPaw, Reasonix, Trae CLI, ZeroClaw, ZCode 등 33개 코딩 도구를 기본 지원합니다. 데몬이 이미 설치된 CLI를 자동으로 찾아 각각 런타임으로 등록합니다. 소스 코드가 공개되어 있으므로 직접 백엔드를 추가할 수도 있습니다. 셀프 호스팅에서는 Qoder PAT와 Qoder Cloud Agents의 기존 에이전트를 사용하여 태스크 실행용 관리형 원격 런타임으로 Qoder Cloud Agents를 설정할 수 있습니다.",
         },
         {
           question: "셀프 호스팅만 가능한가요, 클라우드 버전도 있나요?",
@@ -1583,7 +1583,7 @@ export function createKoDict(): LandingDict {
             "에이전트와 Issue 활동이 올바르게 처리되고 정렬됩니다.",
             "새 채팅과 프로젝트 작업이 올바른 워크스페이스 맥락을 유지합니다.",
             "셀프 호스팅 상태 확인과 동시 로컬 작업이 더 안정적입니다.",
-            "Hermes, Kimi, Pi의 런타임 실패를 더 안정적으로 처리합니다.",
+            "Hermes, jcode, Kimi, Pi의 런타임 실패를 더 안정적으로 처리합니다.",
             "구매 견적과 보관된 받은 편지함 개수가 올바르게 복구됩니다.",
           ],
         },

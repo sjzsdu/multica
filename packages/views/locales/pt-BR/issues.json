@@ -548,6 +548,24 @@
       "hidden_count_other": "{{count}} seções ocultas"
     },
     "section_quick_actions": "Ações rápidas",
+    "workflow_section": "Fluxo de trabalho",
+    "workflow_state_pending": "Na fila",
+    "workflow_state_blocked": "Bloqueado",
+    "workflow_state_awaiting_manual": "Aguardando aprovação",
+    "workflow_state_promoted": "Promovido",
+    "workflow_state_ready_for_finalization": "Pronto para finalizar",
+    "workflow_state_finalized": "Finalizado",
+    "workflow_state_failed": "Falhou",
+    "workflow_gate_human_approval": "aprovação humana",
+    "workflow_all_gates_passed": "Todos os portões configurados foram aprovados",
+    "workflow_parent_in_review": "Tarefa pai movida para Em revisão",
+    "workflow_stage_summary": "Etapa {{closed}} concluída; próxima etapa {{next}}",
+    "workflow_stage_gate": "Etapa {{stage}}: {{gate}}",
+    "workflow_needs_decision": "precisa de uma decisão",
+    "workflow_approve": "Aprovar",
+    "workflow_reject": "Rejeitar",
+    "workflow_runs_recorded": "{{count}} execuções do fluxo registradas",
+    "workflow_save_failed": "Não foi possível salvar a decisão.",
     "quick_actions_more": "Mostrar mais {{count}}",
     "quick_action_runs_as": "Executa como {{name}}",
     "quick_action_target_fallback": "o agente",
@@ -2126,6 +2144,17 @@
       "rate_limited": "Limite de taxa atingido",
       "quota_exceeded": "Limite mensal atingido"
     }
+  },
+  "execution_settings": {
+    "section_title": "Configurações de execução",
+    "add": "Adicionar substituição de agente",
+    "empty": "Sem substituições. As execuções usam o runtime próprio de cada agente.",
+    "persist_hint": "Aplica-se às execuções futuras até ser removido.",
+    "select_agent": "Selecionar um agente",
+    "select_runtime": "Selecionar um runtime",
+    "cancel": "Cancelar",
+    "remove": "Remover substituição",
+    "update_failed": "Falha ao atualizar as configurações de execução"
   },
   "environments": {
     "section_title": "Ambientes",

@@ -108,6 +108,21 @@
       "toast_saved": "已重新命名機器",
       "toast_cleared": "已清除機器名稱",
       "toast_failed": "重新命名機器失敗"
+    },
+    "delete": "刪除機器",
+    "delete_dialog": {
+      "title": "刪除這台機器？",
+      "description": "這台機器上的所有執行時都會從工作區移除。此操作無法復原。",
+      "agents_warning": "綁定在這些執行時上的 AI 代理會解除綁定。AI 代理本身、對話和執行歷史都會保留，但在綁定到其他執行時之前無法執行。排隊中和進行中的執行會被取消。",
+      "agent_checkbox": "我瞭解列出的 AI 代理會解除綁定",
+      "online_warning": "這台機器的守護進程仍在線，它可能會重新註冊這台機器。請先停止那台電腦上的守護進程。",
+      "custom_runtime_warning": "這台機器上有自訂執行時。請先在「自訂執行時」中刪除對應設定；在這裡刪除會影響其他機器。",
+      "plan_changed": "此對話方塊開啟期間，這台機器上的 AI 代理發生了變化。請檢查更新後的清單並再次確認。",
+      "cancel": "取消",
+      "confirm": "刪除機器",
+      "submitting": "刪除中...",
+      "toast_deleted": "已刪除機器",
+      "toast_failed": "刪除機器失敗"
     }
   },
   "health": {

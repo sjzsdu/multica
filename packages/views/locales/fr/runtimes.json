@@ -108,6 +108,21 @@
       "toast_saved": "Machine renommée",
       "toast_cleared": "Nom de la machine effacé",
       "toast_failed": "Échec du renommage de la machine"
+    },
+    "delete": "Supprimer la machine",
+    "delete_dialog": {
+      "title": "Supprimer cette machine ?",
+      "description": "Tous les runtimes de cette machine seront retirés de l'espace de travail. Cette action est irréversible.",
+      "agents_warning": "Les agents liés à ces runtimes seront détachés. Les agents, leurs conversations et leur historique d'exécution sont conservés, mais ils ne pourront plus s'exécuter tant qu'ils ne seront pas liés à un autre runtime. Les exécutions en file d'attente ou en cours seront annulées.",
+      "agent_checkbox": "Je comprends que les agents listés seront détachés",
+      "online_warning": "Le démon de cette machine est toujours en ligne et peut réenregistrer la machine. Arrêtez d'abord le démon sur cet ordinateur.",
+      "custom_runtime_warning": "Cette machine héberge un runtime personnalisé. Supprimez d'abord ce runtime personnalisé depuis Runtimes personnalisés ; le supprimer ici affecterait d'autres machines.",
+      "plan_changed": "Les agents de cette machine ont changé pendant que cette boîte de dialogue était ouverte. Vérifiez la liste mise à jour et confirmez à nouveau.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer la machine",
+      "submitting": "Suppression...",
+      "toast_deleted": "Machine supprimée",
+      "toast_failed": "Échec de la suppression de la machine"
     }
   },
   "health": {

@@ -199,6 +199,17 @@ export interface IssueAutopilotOrigin {
   webhook_event?: string;
 }
 
+/**
+ * Pins one agent's runs on an issue to a runtime and optional model. The
+ * setting is durable: it applies to every future run on the issue until the
+ * list is changed or cleared. An empty model means the runtime's own default.
+ */
+export interface IssueAgentExecutionOverride {
+  agent_id: string;
+  runtime_id: string;
+  model?: string;
+}
+
 export interface Issue {
  blocked_by?: IssueBlocker[];
  blocked_count?: number;
@@ -272,4 +283,10 @@ export interface Issue {
   source_context?: IssueSourceContext;
   /** Present only on issue detail responses for issues created by an autopilot. */
   autopilot_origin?: IssueAutopilotOrigin;
+  /**
+   * Per-agent execution overrides for this issue. Always present in responses
+   * from a current server (empty when unset); absent on older backends. Null
+   * only appears in optimistic patches while a clear is in flight.
+   */
+  agent_execution_overrides?: IssueAgentExecutionOverride[] | null;
 }

@@ -669,7 +669,25 @@
       "created_for": "Créée par {{creator}} au nom de {{requester}} · {{date}}",
       "created_at": "Créée : {{time}}",
       "updated_at": "Mise à jour : {{time}}"
-    }
+    },
+    "workflow_section": "Workflow",
+    "workflow_state_pending": "En file d'attente",
+    "workflow_state_blocked": "Bloquée",
+    "workflow_state_awaiting_manual": "En attente d'approbation",
+    "workflow_state_promoted": "Promue",
+    "workflow_state_ready_for_finalization": "Prête à finaliser",
+    "workflow_state_finalized": "Finalisée",
+    "workflow_state_failed": "Échouée",
+    "workflow_gate_human_approval": "approbation humaine",
+    "workflow_all_gates_passed": "Toutes les portes configurées sont franchies",
+    "workflow_parent_in_review": "Tâche parente déplacée en relecture",
+    "workflow_stage_summary": "Étape {{closed}} terminée ; étape suivante {{next}}",
+    "workflow_stage_gate": "Étape {{stage}} : {{gate}}",
+    "workflow_needs_decision": "nécessite une décision",
+    "workflow_approve": "Approuver",
+    "workflow_reject": "Rejeter",
+    "workflow_runs_recorded": "{{count}} exécutions de workflow enregistrées",
+    "workflow_save_failed": "Impossible d'enregistrer la décision."
   },
   "timeline": {
     "loading": "Chargement...",
@@ -2126,6 +2144,17 @@
       "rate_limited": "Limite atteinte",
       "quota_exceeded": "Limite mensuelle atteinte"
     }
+  },
+  "execution_settings": {
+    "section_title": "Paramètres d'exécution",
+    "add": "Ajouter une dérogation d'agent",
+    "empty": "Aucune dérogation. Les exécutions utilisent le runtime propre à chaque agent.",
+    "persist_hint": "S'applique aux exécutions futures jusqu'à suppression.",
+    "select_agent": "Sélectionner un agent",
+    "select_runtime": "Sélectionner un runtime",
+    "cancel": "Annuler",
+    "remove": "Supprimer la dérogation",
+    "update_failed": "Impossible de mettre à jour les paramètres d'exécution"
   },
   "environments": {
     "section_title": "Environnements",

@@ -9,6 +9,7 @@
   "cleanup_blocked",
   "iteration_limit",
   "agent_blocked",
+  "local_directory_error",
   "api_invalid_request",
   "skill_bundle_unavailable",
   "runtime_cli_timeout",

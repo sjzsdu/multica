@@ -258,6 +258,10 @@ Cancellation preserves chat history and stores draft/attachment recovery data on
 
 On the runtime detail page, open the actions menu and choose **Delete runtime**. When it is the machine's only runtime, the machine page's actions menu offers the same action. If agents are still bound, review the list and confirm that you want to unbind them. Their instructions, chats, and run history are preserved. Queued and in-progress runs are canceled. Multica pauses active autopilots assigned to those agents or to squads they lead. Bind the agents to another runtime before assigning new work. After rebinding, manually resume the paused autopilots. A daemon that still detects the tool can register it again.
 
+### Remove a machine [#remove-a-machine]
+
+A machine is the set of runtimes one daemon registered. To retire a computer you no longer use, open the machine row's **⋯** menu on the Runtimes page (or the machine page's actions menu) and choose **Delete machine**. Multica removes every runtime on that machine in one step with the same consequences as deleting one runtime: bound agents are unbound, queued and in-progress runs are canceled, and active autopilots on those agents are paused. If the daemon is still online, stop it on that computer first; otherwise the machine can register itself again. If the machine hosts a custom runtime, delete that custom runtime from Custom runtimes instead: the profile is workspace-wide, and removing it here would affect its other machines.
+
 ## Custom runtime profiles
 
 If your team uses an internal wrapper, a version-pinned executable, or needs fixed extra arguments for a compatible tool, create a **custom runtime profile**.

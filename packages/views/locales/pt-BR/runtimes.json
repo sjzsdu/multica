@@ -108,6 +108,21 @@
       "toast_saved": "Máquina renomeada",
       "toast_cleared": "Nome da máquina limpo",
       "toast_failed": "Falha ao renomear a máquina"
+    },
+    "delete": "Excluir máquina",
+    "delete_dialog": {
+      "title": "Excluir esta máquina?",
+      "description": "Todos os runtimes desta máquina serão removidos do espaço de trabalho. Esta ação não pode ser desfeita.",
+      "agents_warning": "Os agentes vinculados a estes runtimes serão desvinculados. Os agentes, suas conversas e o histórico de execuções são mantidos, mas eles não poderão ser executados até que você os vincule a outro runtime. Execuções na fila e em andamento serão canceladas.",
+      "agent_checkbox": "Entendo que os agentes listados serão desvinculados",
+      "online_warning": "O daemon desta máquina ainda está online, então ela pode ser registrada novamente. Pare o daemon nesse computador primeiro.",
+      "custom_runtime_warning": "Esta máquina hospeda um runtime personalizado. Exclua primeiro esse runtime personalizado em Runtimes personalizados; excluí-lo aqui afetaria outras máquinas.",
+      "plan_changed": "Os agentes desta máquina mudaram enquanto esta caixa de diálogo estava aberta. Revise a lista atualizada e confirme novamente.",
+      "cancel": "Cancelar",
+      "confirm": "Excluir máquina",
+      "submitting": "Excluindo...",
+      "toast_deleted": "Máquina excluída",
+      "toast_failed": "Falha ao excluir a máquina"
     }
   },
   "health": {

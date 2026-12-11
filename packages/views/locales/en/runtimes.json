@@ -108,6 +108,21 @@
       "toast_saved": "Machine renamed",
       "toast_cleared": "Machine name cleared",
       "toast_failed": "Failed to rename machine"
+    },
+    "delete": "Delete machine",
+    "delete_dialog": {
+      "title": "Delete this machine?",
+      "description": "All runtimes on this machine will be removed from the workspace. This can't be undone.",
+      "agents_warning": "Agents bound to these runtimes will be unbound. The agents, their chats, and run history are kept, but they can't run until you bind them to another runtime. Queued and in-progress runs will be cancelled.",
+      "agent_checkbox": "I understand the listed agents will be unbound",
+      "online_warning": "Its daemon is still online, so it may register this machine again. Stop the daemon on that computer first.",
+      "custom_runtime_warning": "This machine hosts a custom runtime. Delete that custom runtime from Custom runtimes first; deleting it here would affect other machines.",
+      "plan_changed": "The agents on this machine changed while this dialog was open. Review the updated list and confirm again.",
+      "cancel": "Cancel",
+      "confirm": "Delete machine",
+      "submitting": "Deleting...",
+      "toast_deleted": "Machine deleted",
+      "toast_failed": "Failed to delete machine"
     }
   },
   "health": {

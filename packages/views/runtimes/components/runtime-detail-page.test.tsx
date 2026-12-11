@@ -22,7 +22,7 @@ const TEST_RESOURCES = {
 const WS = "ws-test";
 
 const { apiMock, navigationMock } = vi.hoisted(() => ({
-  apiMock: { deleteRuntime: vi.fn() },
+  apiMock: { deleteRuntime: vi.fn(), deleteMachine: vi.fn() },
   navigationMock: { push: vi.fn(), replace: vi.fn() },
 }));
 
@@ -173,6 +173,7 @@ function renderPage({
 describe("RuntimeDetailPage", () => {
   beforeEach(() => {
     apiMock.deleteRuntime.mockReset();
+    apiMock.deleteMachine.mockReset();
     navigationMock.replace.mockReset();
   });
 
@@ -325,6 +326,76 @@ describe("RuntimeDetailPage", () => {
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Delete runtime" }));
       await waitFor(() => expect(apiMock.deleteRuntime).toHaveBeenCalledWith("rt-claude"));
+      expect(navigationMock.replace).not.toHaveBeenCalled();
+
+      resolveDelete();
+      await waitFor(() => expect(navigationMock.replace).toHaveBeenCalledWith("/runtimes"));
+    });
+  });
+
+  describe("Delete machine in the ⋯ menu", () => {
+    async function openHeaderMenu() {
+      fireEvent.click(
+        within(screen.getByRole("banner")).getByRole("button", { name: "More actions" }),
+      );
+      await screen.findByRole("menuitem", { name: "Rename machine" });
+    }
+
+    it("offers Delete machine when the machine has more than one runtime", async () => {
+      renderPage({
+        runtimes: [
+          makeRuntime(),
+          makeRuntime({ id: "rt-codex", name: "Codex (dev-machine.local)", provider: "codex" }),
+        ],
+      });
+
+      await openHeaderMenu();
+      expect(screen.getByRole("menuitem", { name: "Delete machine" })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Delete runtime" })).not.toBeInTheDocument();
+    });
+
+    it("leaves it out when the machine's only runtime is the single-runtime delete action", async () => {
+      renderPage();
+
+      await openHeaderMenu();
+      expect(screen.queryByRole("menuitem", { name: "Delete machine" })).not.toBeInTheDocument();
+    });
+
+    it("leaves it out when a profile-backed runtime would block the delete", async () => {
+      renderPage({
+        runtimes: [makeRuntime(), makeRuntime({ id: "rt-profile", profile_id: "profile-1" })],
+        profiles: [makeProfile()],
+      });
+
+      await openHeaderMenu();
+      expect(screen.queryByRole("menuitem", { name: "Delete machine" })).not.toBeInTheDocument();
+    });
+
+    it("confirms once for the whole machine and leaves the page after the server deletes it", async () => {
+      let resolveDelete!: () => void;
+      apiMock.deleteMachine.mockReturnValue(
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+      );
+      renderPage({
+        runtimes: [
+          makeRuntime(),
+          makeRuntime({ id: "rt-codex", name: "Codex (dev-machine.local)", provider: "codex" }),
+        ],
+      });
+
+      await openHeaderMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Delete machine" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(
+        within(dialog).getByRole("heading", { name: "Delete this machine?" }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Delete machine" }));
+      await waitFor(() =>
+        expect(apiMock.deleteMachine).toHaveBeenCalledWith("daemon-1", "local", []),
+      );
       expect(navigationMock.replace).not.toHaveBeenCalled();
 
       resolveDelete();

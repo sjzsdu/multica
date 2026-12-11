@@ -221,12 +221,12 @@ func (s *IssueService) WillEnqueueRun(ctx context.Context, in IssueTriggerInput,
 		if !canAccess(leader) {
 			return declineRun(dispatch.ReasonInvocationNotAllowed)
 		}
-		verdict, err := AgentReadiness(ctx, s.runtimeLookup(s.Queries), leader)
+		resolved, err := ResolveIssueAgentRuntime(ctx, s.runtimeLookup(s.Queries), issue, leader)
 		if err != nil {
 			return declineRun(dispatch.ReasonInternalError)
 		}
-		if !verdict.Ready() {
-			return declineRun(verdict.Reason)
+		if !resolved.Verdict.Ready() {
+			return declineRun(resolved.Verdict.Reason)
 		}
 		if source == RunSourceStatus && probe.IsSelfLoop != nil && probe.IsSelfLoop(squad.LeaderID) {
 			return declineRun(dispatch.ReasonAlreadyActive)

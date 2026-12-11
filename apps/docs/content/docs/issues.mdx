@@ -131,6 +131,12 @@ An issue is the persistent record of a piece of work; a [run](/tasks) is one con
 
 Activity entries and completed top-level runs that leave no comment (and no `result.comment` output) share one unified process track in the issue timeline. One or two consecutive process events stay visible directly (with a single quiet run rendered as a compact inline row rather than a full card). Three or more older process events collapse into a single summary line showing participating actors, the highest-signal change, any quiet-run count, and the time span; two or more consecutive quiet-only runs also fold at the end of the timeline, while a trailing activity block shows the 4 most recent events with a toggle to reveal earlier ones. Click a folded line to expand the rows in place, or follow a deep link or the header's run chip to open it automatically. Failed, cancelled, active, output-bearing, and in-thread runs stay visible outside the fold. When an issue has both comments and process activity, use the **All** / **Comments** / **Activity** filter in the Activity header to focus the timeline. In the **Activity** view, process events flatten into a single continuous stream (while still grouping two or more consecutive quiet runs) and show the 20 most recent rows by default with one top toggle for earlier entries.
 
+## Execution settings
+
+An issue can pin specific agents to a different runtime and model without changing the agent itself. In the issue sidebar, open **Execution settings**, add an agent, then choose the runtime and, optionally, a model. The override applies to every future run of that agent on this issue until you remove it; runs already queued keep the runtime they were queued with.
+
+If the pinned runtime is offline, work waits for that machine to come back. If it is broken (for example, its CLI cannot run), the run is refused with the reason instead of silently running somewhere else.
+
 ## Deliverables
 
 Files that members and agents upload in comments are collected in the **Deliverables** section of the issue sidebar. It lists the latest 3 images and 4 other files; **View all** opens every deliverable grouped by the comment that posted it, with filters for images, documents, videos, and other files. `G` in the file viewer opens the same page. Attachments on the issue description are inputs, so they do not count.

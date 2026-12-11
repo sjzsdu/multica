@@ -11,7 +11,7 @@ const STORAGE_KEY = "multica_issue_sidebar_sections";
 // Duplicates sections; the last two are now the Relations section.
 const SAVED_ORDER = [
   "properties", "quick_actions", "wakeups", "plugins", "parent", "sub_issues", "waiting", "duplicates",
-  "pull_requests", "environments", "deliverables", "apps", "execution_log", "details", "metadata",
+  "pull_requests", "environments", "execution_settings", "deliverables", "apps", "execution_log", "details", "metadata",
 ];
 const RETIRED = new Set(["sub_issues", "details", "waiting", "duplicates"]);
 

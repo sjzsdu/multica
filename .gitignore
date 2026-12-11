@@ -49,6 +49,8 @@ server/tmp/
 server/migrate
 server/daemon
 server/multica
+server/cmd/multica/web_dist/*
+!server/cmd/multica/web_dist/README.txt
 
 # Test artifacts
 test-results/
@@ -68,6 +70,7 @@ playwright/.cache/
 .tool-versions
 .vscode/
 .cursor/
+.trae/
 
 # feature tracking
 _features/

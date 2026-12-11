@@ -24,3 +24,28 @@ export function canDeleteRuntime({
     (isAdmin || (!!userId && runtime.owner_id === userId))
   );
 }
+
+/**
+ * Whether the viewer may delete a whole machine. A machine is a grouping of
+ * every runtime one daemon registered, so the action needs delete permission
+ * on all of them. Profile-backed runtimes are excluded: the server refuses to
+ * remove an instance on its own because the profile is workspace-wide.
+ */
+export function canDeleteMachine({
+  runtimes,
+  isAdmin,
+  userId,
+}: {
+  runtimes: AgentRuntime[];
+  isAdmin: boolean;
+  userId: string | null | undefined;
+}): boolean {
+  return (
+    runtimes.length > 0 &&
+    runtimes.every(
+      (runtime) =>
+        !runtime.profile_id &&
+        canDeleteRuntime({ runtime, profile: null, isAdmin, userId }),
+    )
+  );
+}

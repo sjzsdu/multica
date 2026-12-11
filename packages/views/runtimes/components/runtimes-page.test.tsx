@@ -191,6 +191,27 @@ describe("RuntimesPage", () => {
     ]);
   });
 
+  it("offers Delete machine from a machine row when every runtime is deletable", async () => {
+    renderPage({
+      runtimes: [
+        makeRuntime(),
+        makeRuntime({ id: "rt-codex", name: "Codex (dev-machine.local)", provider: "codex" }),
+      ],
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Row actions" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Delete machine" })).toBeInTheDocument();
+  });
+
+  it("leaves Delete machine out for a row whose runtimes belong to someone else", async () => {
+    renderPage({
+      runtimes: [makeRuntime({ owner_id: "user-2", visibility: "public" })],
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Row actions" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Delete machine" })).not.toBeInTheDocument();
+  });
+
   it("leaves right-click alone on rows without a menu", () => {
     renderPage();
     const qoderRow = screen

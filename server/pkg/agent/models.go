@@ -293,6 +293,10 @@ func ListModels(ctx context.Context, providerType string, runtimeCmd Command) (C
 		return cachedDiscoveryWithContext(ctx, discoveryCacheKey(providerType, runtimeCmd), func(callCtx context.Context) (Catalog, error) {
 			return discovered(discoverCodeArtsModels(callCtx, runtimeCmd))
 		})
+	case "openclaude":
+		return cachedDiscovery(discoveryCacheKey(providerType, runtimeCmd), func() (Catalog, error) {
+			return discovered(discoverOpenClaudeModels(ctx, runtimeCmd))
+		})
 	case "deveco":
 		return cachedDiscoveryWithContext(ctx, discoveryCacheKey(providerType, runtimeCmd), func(callCtx context.Context) (Catalog, error) {
 			return discovered(discoverDevecoModels(callCtx, runtimeCmd))

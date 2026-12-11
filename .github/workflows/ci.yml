@@ -1082,7 +1082,10 @@ jobs:
   macos-processtree:
     needs: changes
     if: ${{ needs.changes.outputs.processtree == 'true' }}
-    runs-on: macos-latest
+    # x64 on purpose: the test pins XNU process-group/signal semantics, which
+    # are architecture-independent, and the arm64 macOS pool repeatedly leaves
+    # this ~40s job queued past the 15m acquisition limit.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v5

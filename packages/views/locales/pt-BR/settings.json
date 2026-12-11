@@ -651,6 +651,16 @@
       "start_date": "Data de início"
     }
   },
+  "fallback_runtime": {
+    "title": "Fallback de runtime",
+    "description": "Quando o runtime principal de um agente e a própria cadeia de fallback dele estão bloqueados, todos os espaços de trabalho usam este runtime.",
+    "empty": "Nenhum runtime de fallback global configurado.",
+    "hint": "O runtime vem deste espaço de trabalho. Sem um modelo, ele usa o padrão do runtime.",
+    "admin_only": "Apenas proprietários e administradores do espaço de trabalho podem alterar isto.",
+    "saved": "Runtime de fallback global atualizado.",
+    "save_error": "Não foi possível salvar o runtime de fallback global.",
+    "load_error": "Não foi possível carregar o runtime de fallback global."
+  },
   "mcp": {
     "description": "Depois de adicionar um servidor, atribua-o na aba MCP de um agente.",
     "servers_title": "Servidores compartilhados",
@@ -701,6 +711,7 @@
       "quick_actions": "Ações rápidas",
       "plugins": "Plugins",
       "mcp": "Servidores MCP",
+      "fallback_runtime": "Fallback de runtime",
       "billing": "Faturamento",
       "code": "Código",
       "channels": "Mensageria",
@@ -1182,6 +1193,13 @@
     "usage_help": "Uso"
   },
   "workspace": {
+    "storage_section": "Armazenamento",
+    "storage_migration_label": "Migração de arquivos locais",
+    "storage_migration_pending": "Ainda há anexos ({{attachments}}) e avatares ({{avatars}}) no disco local deste servidor.",
+    "storage_migration_running": "Movendo arquivos para o armazenamento de objetos... {{migrated}} movidos, {{failed}} com falha.",
+    "storage_migration_finished": "Arquivos movidos para o armazenamento de objetos: {{migrated}}, com falha: {{failed}}.",
+    "storage_migration_start": "Migrar arquivos",
+    "storage_migration_start_failed": "Falha ao iniciar a migração de armazenamento.",
     "section_general": "Detalhes do espaço de trabalho",
     "logo_label": "Logo do espaço de trabalho",
     "change_logo_aria": "Alterar logo do espaço de trabalho",

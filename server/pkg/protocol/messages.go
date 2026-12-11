@@ -22,6 +22,11 @@ const (
 	// from immutable historical source context.
 	DaemonCapabilitySourceContextQuickCreateV1 = "source_context_quick_create_v1"
 
+	// DaemonCapabilityLocalSparseWorktreeV1 advertises that worktree mode also
+	// honors resource_ref.sparse_paths. Without this, an older worktree-capable
+	// daemon would json-skip sparse_paths and silently check out the full repo.
+	DaemonCapabilityLocalSparseWorktreeV1 = "local-sparse-worktree-v1"
+
 	// DaemonCapabilityRPCV1 advertises that the daemon can carry
 	// request/response RPCs over the WebSocket control connection (MUL-4257).
 	// Gated so only daemons+servers that both support it route claim over WS;
@@ -257,6 +262,9 @@ type TaskFailRequest struct {
 	RetiredSessionID string `json:"retired_session_id,omitempty"`
 	// Older daemons and incomplete transcripts leave this proof unset.
 	NoToolCallsStarted bool `json:"no_tool_calls_started,omitempty"`
+	// DispatchedAt is the claim generation this failure belongs to
+	// (RFC3339Nano). The server revokes only tokens minted at or before it.
+	DispatchedAt string `json:"dispatched_at,omitempty"`
 }
 
 // TaskCompletedPayload is sent from daemon to server when a task finishes.

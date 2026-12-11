@@ -9,6 +9,7 @@ import {
   FolderGit2,
   Keyboard,
   KeyRound,
+  Layers,
   ListPlus,
   Lock,
   MessagesSquare,
@@ -59,6 +60,7 @@ import { VoiceInputTab } from "./voice-input-tab";
 import { PluginsTab } from "./plugins-tab";
 import { McpTab } from "./mcp-tab";
 import { MulticaMcpTab } from "./multica-mcp-tab";
+import { SystemFallbackRuntimeTab } from "./system-fallback-runtime-tab";
 import { BillingTab } from "./billing-tab";
 import {
   SETTINGS_ANCHOR_ATTR,
@@ -268,6 +270,13 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
               t(($) => $.page.tabs.multica_mcp),
               Plug,
               <MulticaMcpTab />,
+            ),
+            entry(
+              "fallback-runtime",
+              t(($) => $.page.tabs.fallback_runtime),
+              Layers,
+              <SystemFallbackRuntimeTab />,
+              { adminOnly: true },
             ),
             ...(pluginsEnabled
               ? [

@@ -108,7 +108,22 @@
       "toast_cleared": "Nombre de máquina eliminado",
       "toast_failed": "No se ha podido renombrar la máquina"
     },
-    "daemon_title": "Daemon"
+    "daemon_title": "Daemon",
+    "delete": "Eliminar máquina",
+    "delete_dialog": {
+      "title": "¿Eliminar esta máquina?",
+      "description": "Todos los runtimes de esta máquina se quitarán del espacio de trabajo. Esta acción no se puede deshacer.",
+      "agents_warning": "Los agentes vinculados a estos runtimes se desvincularán. Los agentes, sus chats y su historial de ejecuciones se conservan, pero no podrán ejecutarse hasta que los vincules a otro runtime. Las ejecuciones en cola y en curso se cancelarán.",
+      "agent_checkbox": "Entiendo que los agentes de la lista se desvincularán",
+      "online_warning": "El daemon de esta máquina sigue en línea, por lo que podría volver a registrarla. Detén primero el daemon en ese equipo.",
+      "custom_runtime_warning": "Esta máquina aloja un runtime personalizado. Elimina primero ese runtime personalizado desde Runtimes personalizados; eliminarlo aquí afectaría a otras máquinas.",
+      "plan_changed": "Los agentes de esta máquina cambiaron mientras este diálogo estaba abierto. Revisa la lista actualizada y confirma de nuevo.",
+      "cancel": "Cancelar",
+      "confirm": "Eliminar máquina",
+      "submitting": "Eliminando...",
+      "toast_deleted": "Máquina eliminada",
+      "toast_failed": "No se pudo eliminar la máquina"
+    }
   },
   "health": {
     "online": {

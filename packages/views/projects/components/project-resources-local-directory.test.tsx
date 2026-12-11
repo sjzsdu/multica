@@ -224,9 +224,9 @@ describe("ProjectResourcesSection — local folders", () => {
     expect(screen.getByText(strings.local_unknown_computer)).toBeInTheDocument();
   });
 
-  // Picking needs this machine's daemon, so web cannot add a folder; editing
-  // one only rewrites the resource, so that stays available.
-  it("lets web edit existing folders but not add one", async () => {
+  // Web has no picker, but one online local daemon owned by the user makes the
+  // target unambiguous, so the path can be typed instead of picked.
+  it("lets web edit existing folders and add one by typing a path", async () => {
     state.desktop = false;
     state.daemon = { daemonId: null, deviceName: null, running: false };
     state.runtimes = [runtime("daemon-2", "studio-pc.local", "online")];
@@ -237,6 +237,25 @@ describe("ProjectResourcesSection — local folders", () => {
     expect(screen.queryByText(strings.local_offline)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: strings.mode_badge_worktree })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Actions for server-checkout" })).toBeInTheDocument();
+
+    const item = await openAddMenu();
+    expect(item).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(item);
+    expect(
+      await screen.findByLabelText(strings.manual_local_path_label),
+    ).toBeInTheDocument();
+  });
+
+  // Two candidate daemons leave the target ambiguous, so web cannot guess.
+  it("does not offer to add a folder on web without a single local daemon", async () => {
+    state.desktop = false;
+    state.daemon = { daemonId: null, deviceName: null, running: false };
+    state.runtimes = [
+      runtime("daemon-1", "macbook.local", "online"),
+      runtime("daemon-2", "studio-pc.local", "online"),
+    ];
+    renderWithI18n(<ProjectResourcesSection projectId="p1" />);
+
     const item = await openAddMenu();
     expect(item).toHaveAttribute("aria-disabled", "true");
     expect(item).toHaveTextContent(strings.add_local_desktop_only);

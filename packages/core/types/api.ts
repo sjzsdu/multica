@@ -1,4 +1,5 @@
 import type { Issue, IssueMetadata, IssueStatus, IssueStatusCategory, IssuePriority, IssueAssigneeType } from "./issue";
+import type { IssueAgentExecutionOverride } from "./issue";
 import type { IssuePropertyValues, PropertyFilterValue } from "./property";
 import type { MemberRole } from "./workspace";
 import type { Project, ProjectStatus } from "./project";
@@ -97,6 +98,10 @@ export interface UpdateIssueRequest {
    *  cancelled removes the mark. Write-only — read it back through
    *  `listIssueDuplicates`. Control field: strip from optimistic patches. */
   duplicate_of_issue_id?: string;
+  /** Per-agent runtime + model pins for this issue. Tri-state: omit to keep
+   *  the current list, null / [] to clear it, an array to replace it. The
+   *  setting is durable and applies to future runs, not just the next one. */
+  agent_execution_overrides?: IssueAgentExecutionOverride[] | null;
 }
 
 /** Label changes for a batch update; add and remove leave other labels alone, clear removes every label not being added. */

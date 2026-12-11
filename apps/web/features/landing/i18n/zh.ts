@@ -17,7 +17,7 @@ export function createZhDict(): LandingDict {
       {
         question: "Multica 支持哪些编码智能体？",
         answer:
-          "Multica 开箱即用支持 31 款 AI 编程工具：Antigravity、Claude Code、Codex、Amp、CodeBuddy、CodeArts、Copilot、Cursor、DeepSeek Harness、DevEco Code、Devin CLI、Dim、Factory Droid、Grok、Hermes、Kimi、Kiro CLI、MiniMax Code、Muse Code、Oh-My-Pi、OpenClaw、OpenCode、Pi、Qoder、Qoder CN、Qwen Code、QwenPaw、Reasonix、Trae CLI、ZeroClaw、ZCode。守护进程会自动检测本机已安装的 CLI 并为每款注册一个运行时。因为源码公开，你也可以自己添加后端。自托管部署还可以使用 Qoder PAT 和 Qoder Cloud Agents 中已有的智能体，将 Qoder Cloud Agents 配置为执行任务的托管远程运行时。",
+          "Multica 开箱即用支持 33 款 AI 编程工具：Amp、Antigravity、Claude Code、CodeBuddy、CodeArts、Codex、Copilot、Cursor、DeepSeek Harness、DevEco Code、Devin CLI、Dim、Factory Droid、Grok、Hermes、jcode、Kimi、Kiro CLI、MiniMax Code、Muse Code、Oh-My-Pi、OpenClaude、OpenClaw、OpenCode、Pi、Qoder、Qoder CN、Qwen Code、QwenPaw、Reasonix、Trae CLI、ZeroClaw、ZCode。守护进程会自动检测本机已安装的 CLI 并为每款注册一个运行时。因为源码公开，你也可以自己添加后端。自托管部署还可以使用 Qoder PAT 和 Qoder Cloud Agents 中已有的智能体，将 Qoder Cloud Agents 配置为执行任务的托管远程运行时。",
       },
       {
         question: "需要自托管吗，还是有云版本？",
@@ -1814,7 +1814,7 @@ export function createZhDict(): LandingDict {
           "智能体和任务动态现在保持正确授权和排序。",
           "新聊天和项目工作现在保持在正确工作区上下文中。",
           "自托管健康检查和并发本地工作现在更可靠。",
-          "Hermes、Kimi 和 Pi 现在能更可靠地处理运行时失败。",
+          "Hermes、jcode、Kimi 和 Pi 现在能更可靠地处理运行时失败。",
           "购买报价和已归档收件箱计数现在能正确恢复。",
         ],
       },
@@ -3468,7 +3468,7 @@ export function createZhDict(): LandingDict {
         changes: [],
         features: [
           "Antigravity CLI 现在可作为编码运行环境使用",
-          "智能体详情页新增 MCP 配置，可用于 Hermes、Kimi 和 Kiro",
+          "智能体详情页新增 MCP 配置，可用于 Hermes、jcode、Kimi 和 Kiro",
           "自托管管理员可以关闭自助创建工作区",
           "桌面端本机运行环境会在访问令牌过期前自动续期",
         ],

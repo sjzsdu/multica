@@ -46,7 +46,7 @@ import { LocalDirModeDemo } from "@/components/demos/local-dir-mode-demo";
 
 ## 新增本地目錄
 
-新增本地目錄的介面只在 Desktop 中提供，因為瀏覽器不能選擇電腦上的資料夾。
+Desktop 會開啟本機資料夾選擇器。在瀏覽器裡改為直接輸入絕對路徑：只有在你恰好只有一個線上本地守護程序時才會提供，以免選錯電腦。
 
 <Callout type="warning">
 **這是特殊情況下的選項，不要因為方便就選它。** `local_directory` 是給那些"不得不這麼開發"的人準備的，典型是一個 checkout 就幾十 GB 的遊戲專案，不可能每來一次執行就重新 clone 一份。

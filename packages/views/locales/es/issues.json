@@ -648,7 +648,25 @@
       "created_for": "Creada por {{creator}} en nombre de {{requester}} · {{date}}",
       "created_at": "Creada: {{time}}",
       "updated_at": "Actualizada: {{time}}"
-    }
+    },
+    "workflow_section": "Flujo de trabajo",
+    "workflow_state_pending": "En cola",
+    "workflow_state_blocked": "Bloqueado",
+    "workflow_state_awaiting_manual": "Esperando aprobación",
+    "workflow_state_promoted": "Promovido",
+    "workflow_state_ready_for_finalization": "Listo para finalizar",
+    "workflow_state_finalized": "Finalizado",
+    "workflow_state_failed": "Fallido",
+    "workflow_gate_human_approval": "aprobación humana",
+    "workflow_all_gates_passed": "Se han superado todas las puertas configuradas",
+    "workflow_parent_in_review": "La tarea principal pasó a En revisión",
+    "workflow_stage_summary": "Etapa {{closed}} completada; siguiente etapa {{next}}",
+    "workflow_stage_gate": "Etapa {{stage}}: {{gate}}",
+    "workflow_needs_decision": "requiere una decisión",
+    "workflow_approve": "Aprobar",
+    "workflow_reject": "Rechazar",
+    "workflow_runs_recorded": "{{count}} ejecuciones del flujo registradas",
+    "workflow_save_failed": "No se ha podido guardar la decisión."
   },
   "timeline": {
     "loading": "Cargando...",
@@ -2126,6 +2144,17 @@
       "rate_limited": "Límite de llamadas alcanzado",
       "quota_exceeded": "Límite mensual alcanzado"
     }
+  },
+  "execution_settings": {
+    "section_title": "Configuración de ejecución",
+    "add": "Añadir anulación de agente",
+    "empty": "Sin anulaciones. Las ejecuciones usan el runtime propio de cada agente.",
+    "persist_hint": "Se aplica a las ejecuciones futuras hasta que se elimine.",
+    "select_agent": "Selecciona un agente",
+    "select_runtime": "Selecciona un runtime",
+    "cancel": "Cancelar",
+    "remove": "Eliminar anulación",
+    "update_failed": "No se pudo actualizar la configuración de ejecución"
   },
   "environments": {
     "section_title": "Entornos",

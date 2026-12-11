@@ -258,6 +258,10 @@ O cancelamento preserva o histórico do chat e armazena dados de recuperação d
 
 Na página de detalhes do runtime, abra o menu de ações e escolha **Excluir runtime**. Quando ele é o único runtime da máquina, o menu de ações da página da máquina oferece a mesma ação. Se ainda houver agentes vinculados, revise a lista e confirme que deseja desvinculá-los. Suas instruções, chats e histórico de execuções são preservados. Execuções na fila e em andamento são canceladas. O Multica pausa automações ativas atribuídas a esses agentes ou a squads liderados por eles. Vincule os agentes a outro runtime antes de atribuir novo trabalho. Após revincular, retome manualmente as automações pausadas. Um daemon que ainda detecte a ferramenta poderá registrá-la novamente.
 
+### Remover uma máquina [#remove-a-machine]
+
+Uma máquina é o conjunto de runtimes registrados por um mesmo daemon. Para desativar um computador que você não usa mais, abra o menu **⋯** da linha da máquina na página Runtimes (ou o menu de ações da página da máquina) e escolha **Excluir máquina**. O Multica remove todos os runtimes dessa máquina de uma vez, com as mesmas consequências de excluir um runtime: os agentes vinculados são desvinculados, as execuções na fila e em andamento são canceladas e os autopilots ativos desses agentes são pausados. Se o daemon ainda estiver online, pare-o primeiro nesse computador; caso contrário, a máquina pode se registrar novamente. Se a máquina hospeda um runtime personalizado, exclua esse runtime personalizado em Runtimes personalizados: o perfil vale para todo o espaço de trabalho e removê-lo aqui afetaria as outras máquinas dele.
+
 ## Perfis de runtime personalizados
 
 Se a sua equipe usa um wrapper interno, um executável com versão fixa ou precisa de argumentos fixos extras para uma ferramenta compatível, crie um **perfil de runtime personalizado**.

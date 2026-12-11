@@ -207,7 +207,7 @@ CLI を検出します。Web から接続する場合や別のマシンを追加
 ## 対応するエージェント CLI
 
 Multica はモデルを同梱していません。インストールと認証を済ませたエージェント CLI をそのまま動かします。
-31 種類に対応しており、プロバイダーの切り替えは移行作業ではなく、ドロップダウンで選び直すだけです。
+33 種類に対応しており、プロバイダーの切り替えは移行作業ではなく、ドロップダウンで選び直すだけです。
 デーモンはマシン上の対応 CLI をすべて検出し、同じワークスペース内でもエージェントごとに別の CLI を使えます。
 
 | プロバイダー | CLI | プロバイダー | CLI |
@@ -215,6 +215,7 @@ Multica はモデルを同梱していません。インストールと認証を
 | Claude Code | `claude` | OpenAI Codex | `codex` |
 | Cursor Agent | `cursor-agent` | GitHub Copilot CLI | `copilot` |
 | OpenCode | `opencode` | OpenClaw | `openclaw` |
+| OpenClaude | `openclaude` | jcode | `jcode` |
 | Hermes | `hermes` | Pi | `pi` |
 | Antigravity | `agy` | CodeBuddy | `codebuddy` |
 | DevEco Code | `deveco` | Grok | `grok` |

@@ -141,10 +141,12 @@ import { IssueAgentHeaderChip } from "./issue-agent-header-chip";
 import { IssuePresenceHeaderChip } from "./issue-presence-header-chip";
 import { ExecutionLogSection } from "./execution-log-section";
 import { WakeupsSection } from "./wakeups-section";
+import { WorkflowPanel } from "./workflow-panel";
 import { QuickActionsSection } from "./quick-actions-section";
 import { PluginPanelSection } from "../../plugins";
 import { PullRequestsSection } from "./pull-requests-section";
 import { IssueEnvironmentsSection } from "./issue-environments-section";
+import { IssueExecutionSettingsSection } from "./issue-execution-settings-section";
 import { useGitHubSettings } from "@multica/core/github";
 import { useFeatureEnabled } from "@multica/core/config";
 import { PLUGINS_V1_FLAG } from "@multica/core/feature-flags";
@@ -3754,6 +3756,10 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
         onRevealEnd={endSidebarReveal}
       />
     ),
+    // Per-agent runtime + model pins for this issue's future runs.
+    execution_settings: (
+      <IssueExecutionSettingsSection issue={issue} canEdit={!guest} />
+    ),
     // Deliverables — the files this issue's comments delivered. Hidden
     // while there are none.
     deliverables: (
@@ -3766,7 +3772,12 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
     // Apps the issue's runs used. Hidden until one makes a call.
     apps: <IssueAppsSection issueId={id} />,
     // Execution summary owns its query, realtime updates and disclosure.
-    execution_log: <ExecutionLogSection key={id} issueId={id} identifier={issue.identifier} issueTitle={issue.title} hasChildren={childIssues.length > 0} />,
+    execution_log: (
+      <>
+        <ExecutionLogSection key={id} issueId={id} identifier={issue.identifier} issueTitle={issue.title} hasChildren={childIssues.length > 0} />
+        <WorkflowPanel issueId={id} />
+      </>
+    ),
     metadata: <MetadataSection metadata={issue.metadata ?? {}} />,
   };
 

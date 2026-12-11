@@ -55,11 +55,12 @@ import {
   sharedCustomName,
   type RuntimeMachine,
 } from "./runtime-machines";
+import { DeleteMachineDialog } from "./delete-machine-dialog";
 import { DeleteRuntimeDialog } from "./delete-runtime-dialog";
 import { RenameMachineDialog } from "./rename-machine-dialog";
 import { RuntimeProfilesDialog } from "./runtime-profiles-dialog";
 import { pendingRuntimesForProfiles } from "./pending-runtime";
-import { canDeleteRuntime } from "./runtime-permissions";
+import { canDeleteMachine, canDeleteRuntime } from "./runtime-permissions";
 import {
   MachineCliSection,
   machineHasCliInfo,
@@ -157,6 +158,7 @@ export function RuntimeDetailPage({
     null,
   );
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteMachineOpen, setDeleteMachineOpen] = useState(false);
   const workloadIndex = useMemo(
     () => buildWorkloadIndex(agents, tasks),
     [agents, tasks],
@@ -243,6 +245,18 @@ export function RuntimeDetailPage({
     })
       ? soleRuntime
       : null;
+  // Deleting the machine is the batch form of the per-runtime action. Show it
+  // only when it removes more than the single runtime the menu already offers
+  // to delete; the server re-checks each runtime inside its transaction.
+  const canDeleteThisMachine =
+    !!machine &&
+    !!machine.daemonId &&
+    machineRuntimes.length > 1 &&
+    canDeleteMachine({
+      runtimes: machineRuntimes,
+      isAdmin,
+      userId: currentUserId,
+    });
 
   if (
     isQoderLocator(machineLocator, runtimes) ||
@@ -325,7 +339,7 @@ export function RuntimeDetailPage({
           </span>
         }
         actions={
-          renameTarget || deleteTarget ? (
+          renameTarget || deleteTarget || canDeleteThisMachine ? (
             <MachineActionsMenu
               onRename={renameTarget ? () => setRenameOpen(true) : undefined}
               onDelete={
@@ -334,6 +348,11 @@ export function RuntimeDetailPage({
                       setDeletingRuntime(deleteTarget);
                       setDeleteOpen(true);
                     }
+                  : undefined
+              }
+              onDeleteMachine={
+                canDeleteThisMachine
+                  ? () => setDeleteMachineOpen(true)
                   : undefined
               }
             />
@@ -438,6 +457,19 @@ export function RuntimeDetailPage({
           }}
         />
       )}
+      {machine && (
+        <DeleteMachineDialog
+          open={deleteMachineOpen}
+          onOpenChange={setDeleteMachineOpen}
+          machine={machine}
+          wsId={wsId}
+          onDeleted={() => {
+            setDeleteMachineOpen(false);
+            navigation.replace(paths.runtimes());
+            toast.success(t(($) => $.machine.delete_dialog.toast_deleted));
+          }}
+        />
+      )}
       {canAddRuntime && createProfileOpen && (
         <RuntimeProfilesDialog
           wsId={wsId}
@@ -454,9 +486,11 @@ export function RuntimeDetailPage({
 function MachineActionsMenu({
   onRename,
   onDelete,
+  onDeleteMachine,
 }: {
   onRename?: () => void;
   onDelete?: () => void;
+  onDeleteMachine?: () => void;
 }) {
   const { t } = useT("runtimes");
   const { t: tCommon } = useT("common");
@@ -480,11 +514,19 @@ function MachineActionsMenu({
             {t(($) => $.machine.rename)}
           </DropdownMenuItem>
         )}
-        {onRename && onDelete && <DropdownMenuSeparator />}
+        {onRename && (onDelete || onDeleteMachine) && (
+          <DropdownMenuSeparator />
+        )}
         {onDelete && (
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
             <Trash2 className="size-3.5" />
             {t(($) => $.detail.delete_button)}
+          </DropdownMenuItem>
+        )}
+        {onDeleteMachine && (
+          <DropdownMenuItem variant="destructive" onClick={onDeleteMachine}>
+            <Trash2 className="size-3.5" />
+            {t(($) => $.machine.delete)}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

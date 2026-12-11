@@ -161,6 +161,8 @@ MULTICA_APPS_SECRET_KEY              remote MCP apps run inside Connected Apps, 
 LOCAL_UPLOAD_DIR                     uploads must stay on the backend_uploads volume mounted at /app/data/uploads
 MULTICA_SERVER_URL                   the server only writes this name into agent setup commands; the daemon sets it
 MULTICA_WORKSPACE_ID                 the server only writes this name into agent setup commands; the daemon sets it
+MULTICA_LOCAL_AUTH                   password-less local login is a `multica web` shortcut; .env.example tells operators to keep it off any shared or reachable deployment, which is exactly what the self-host stack is
+MULTICA_LOCAL_AUTH_EMAIL             belongs to MULTICA_LOCAL_AUTH; without that switch the backend never reads it
 CHANNEL_WS_LEASE_BACKEND             Redis channel leases are for multi-replica deployments; compose runs one backend on the PostgreSQL lease backend
 CHANNEL_WS_LEASE_ERROR_RETRY_INTERVAL  Redis channel lease timing; see CHANNEL_WS_LEASE_BACKEND
 CHANNEL_WS_LEASE_EXPIRY_SAFETY_MARGIN  Redis channel lease timing; see CHANNEL_WS_LEASE_BACKEND

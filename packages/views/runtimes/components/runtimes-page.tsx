@@ -17,6 +17,7 @@ import {
   Plus,
   Server,
   SquareTerminal,
+  Trash2,
 } from "@multica/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -96,6 +97,8 @@ import { RemoteRuntimeDialog } from "./remote-runtime-dialog";
 import { ConnectRemoteDialog } from "./connect-remote-dialog";
 import { ProviderLogo } from "./provider-logo";
 import { RuntimeList, buildWorkloadIndex } from "./runtime-list";
+import { DeleteMachineDialog } from "./delete-machine-dialog";
+import { canDeleteMachine } from "./runtime-permissions";
 import { RuntimesIntro } from "./runtimes-intro";
 import {
   isPendingCustomRuntime,
@@ -211,6 +214,11 @@ export function RuntimesPage({
   );
   const { data: members = [] } = useQuery(memberListOptions(wsId));
   const { data: snapshot = [] } = useQuery(agentTaskSnapshotOptions(wsId));
+  const currentMember = currentUserId
+    ? members.find((member) => member.user_id === currentUserId)
+    : null;
+  const isAdmin =
+    currentMember?.role === "owner" || currentMember?.role === "admin";
   // The Mika entrypoint is per member, not per workspace: the agent alone does
   // not say whether *this* member's conversation was ever opened and kicked
   // off. See memberNeedsMikaSetup.
@@ -537,7 +545,12 @@ export function RuntimesPage({
             rowMenu={(row) =>
               row.kind === "machine" ||
               (row.kind === "qoder" && row.connection.configured) ? (
-                <RuntimeRowMenu row={row} />
+                <RuntimeRowMenu
+                  row={row}
+                  wsId={wsId}
+                  isAdmin={isAdmin}
+                  currentUserId={currentUserId ?? null}
+                />
               ) : null
             }
             getRowTitle={(row) =>
@@ -813,13 +826,20 @@ function RuntimeNameCell({
 // get `null` from the `rowMenu` callback instead.
 function RuntimeRowMenu({
   row,
+  wsId,
+  isAdmin,
+  currentUserId,
 }: {
   row: Extract<RuntimeRow, { kind: "machine" | "qoder" }>;
+  wsId: string;
+  isAdmin: boolean;
+  currentUserId: string | null;
 }) {
   const { t } = useT("runtimes");
   const { t: tCommon } = useT("common");
   const paths = useWorkspacePaths();
   const intentNavigate = useIntentNavigate();
+  const [deleteMachineOpen, setDeleteMachineOpen] = useState(false);
   if (row.kind === "qoder") {
     return (
       <CollectionRowMenu label={t(($) => $.list.row_actions_aria)}>
@@ -843,34 +863,67 @@ function RuntimeRowMenu({
   const runtimes = machine.runtimes.filter(
     (runtime) => !isPendingCustomRuntime(runtime),
   );
+  const deleteMachineVisible =
+    !!machine.daemonId &&
+    canDeleteMachine({
+      runtimes: machine.runtimes,
+      isAdmin,
+      userId: currentUserId,
+    });
   return (
-    <CollectionRowMenu label={t(($) => $.list.row_actions_aria)}>
-      <DropdownMenuItem
-        onClick={() =>
-          intentNavigate(paths.runtimeDetail(machine.id), "foreground-tab", machine.title)
-        }
-      >
-        <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-        {tCommon(($) => $.navigation.open_in_new_tab)}
-      </DropdownMenuItem>
-      {runtimes.length > 0 && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t(($) => $.page.rows.runtime_settings)}</DropdownMenuLabel>
-            {runtimes.map((runtime) => (
-              <DropdownMenuItem
-                key={runtime.id}
-                render={<AppLink href={paths.runtimeSettings(machine.id, runtime.id)} />}
-              >
-                <ProviderLogo provider={runtime.provider} className="size-3.5 shrink-0" />
-                {runtimeRowLabel(runtime, machine.title)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-        </>
+    <>
+      <CollectionRowMenu label={t(($) => $.list.row_actions_aria)}>
+        <DropdownMenuItem
+          onClick={() =>
+            intentNavigate(paths.runtimeDetail(machine.id), "foreground-tab", machine.title)
+          }
+        >
+          <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+          {tCommon(($) => $.navigation.open_in_new_tab)}
+        </DropdownMenuItem>
+        {runtimes.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t(($) => $.page.rows.runtime_settings)}</DropdownMenuLabel>
+              {runtimes.map((runtime) => (
+                <DropdownMenuItem
+                  key={runtime.id}
+                  render={<AppLink href={paths.runtimeSettings(machine.id, runtime.id)} />}
+                >
+                  <ProviderLogo provider={runtime.provider} className="size-3.5 shrink-0" />
+                  {runtimeRowLabel(runtime, machine.title)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        )}
+        {deleteMachineVisible && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setDeleteMachineOpen(true)}
+            >
+              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+              {t(($) => $.machine.delete)}
+            </DropdownMenuItem>
+          </>
+        )}
+      </CollectionRowMenu>
+      {deleteMachineVisible && (
+        <DeleteMachineDialog
+          open={deleteMachineOpen}
+          onOpenChange={setDeleteMachineOpen}
+          machine={machine}
+          wsId={wsId}
+          onDeleted={() => {
+            setDeleteMachineOpen(false);
+            toast.success(t(($) => $.machine.delete_dialog.toast_deleted));
+          }}
+        />
       )}
-    </CollectionRowMenu>
+    </>
   );
 }
 
