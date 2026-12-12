@@ -65,11 +65,11 @@ export function WorkflowPanel({ issueId }: { issueId: string }) {
             {latest.state === "failed" || latest.state === "blocked" ? (
               <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
             ) : latest.state === "finalized" ? (
-              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />
             ) : latest.state === "pending" ? (
               <Clock3 className="mt-0.5 size-3.5 shrink-0" />
             ) : (
-              <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin" />
+              <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
             )}
             <span>{runSummary(latest, t)}</span>
           </div>
@@ -82,7 +82,7 @@ export function WorkflowPanel({ issueId }: { issueId: string }) {
               <div className="flex gap-2">
                 <Button
                   size="sm"
-                  className="h-7 text-xs"
+                  className="h-7 text-caption"
                   disabled={approval.isPending}
                   onClick={() => submitApproval(item.gate === "review" ? "review" : "human_approval", true)}
                 >
@@ -91,7 +91,7 @@ export function WorkflowPanel({ issueId }: { issueId: string }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs"
+                  className="h-7 text-caption"
                   disabled={approval.isPending}
                   onClick={() => submitApproval(item.gate === "review" ? "review" : "human_approval", false)}
                 >

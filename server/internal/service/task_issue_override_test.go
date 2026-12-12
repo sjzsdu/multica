@@ -89,7 +89,6 @@ func TestEnqueueTaskForIssuePinsExecutionOverrideAndClaimAcceptsIt(t *testing.T)
 		PrepareLeaseSecs: prepareLeaseDuration.Seconds(),
 		AgentID:          util.MustParseUUID(agentID),
 		RuntimeID:        util.MustParseUUID(overrideRuntimeID),
-		RuntimeStaleSecs: RuntimeClaimFreshnessSeconds,
 	})
 	if err != nil {
 		t.Fatalf("claim override task: %v", err)

@@ -12,7 +12,7 @@ export function createZhDict(): LandingDict {
       {
         question: "这和直接用编码智能体有什么区别？",
         answer:
-          "Antigravity、Claude Code、Codex 这类工具让个人写代码很快，但提示词、进度和上下文都锁在各自终端里，同事没法共用和交接。Multica 是面向研发团队的 Agent 工作台，把 31 款现有编码工具接入同一张共享任务看板，补齐多人协同、后台定时巡检、执行日志与人工验收，支持跑在自有机器或云端。",
+          "Antigravity、Claude Code、Codex 这类工具让个人写代码很快，但提示词、进度和上下文都锁在各自终端里，同事没法共用和交接。Multica 是面向研发团队的 Agent 工作台，把 33 款现有编码工具接入同一张共享任务看板，补齐多人协同、后台定时巡检、执行日志与人工验收，支持跑在自有机器或云端。",
       },
       {
         question: "Multica 支持哪些编码智能体？",

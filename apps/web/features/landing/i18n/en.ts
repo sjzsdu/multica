@@ -12,7 +12,7 @@ export function createEnDict(): LandingDict {
       {
         question: "How is this different from just using coding agents directly?",
         answer:
-          "Personal CLIs like Antigravity, Claude Code, and Codex speed up solo coding, but prompts, progress, and context stay trapped in private terminals. Multica gives engineering teams a shared workspace across 31 coding tools — with shared issues, scheduled background checks, run logs, and human review on your own machines or in the cloud.",
+          "Personal CLIs like Antigravity, Claude Code, and Codex speed up solo coding, but prompts, progress, and context stay trapped in private terminals. Multica gives engineering teams a shared workspace across 33 coding tools — with shared issues, scheduled background checks, run logs, and human review on your own machines or in the cloud.",
       },
       {
         question: "What coding agents does Multica support?",

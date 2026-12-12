@@ -321,7 +321,7 @@ describe("ProjectResourcesSection — github_repo checkout ref", () => {
     fireEvent.change(screen.getByLabelText(strings.ssh_alias_label), {
       target: { value: "github-work" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^add git@/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^add multica-ai\//i }));
 
     expect(createMock).not.toHaveBeenCalled();
   });

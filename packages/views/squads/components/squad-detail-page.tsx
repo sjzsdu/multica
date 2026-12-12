@@ -44,6 +44,7 @@ import {
   Users,
 } from "@multica/ui/icons";
 import { Button, buttonVariants } from "@multica/ui/components/ui/button";
+import { Checkbox } from "@multica/ui/components/ui/checkbox";
 import { IconButton } from "@multica/ui/components/common/icon-button";
 import { Input } from "@multica/ui/components/ui/input";
 import { Label } from "@multica/ui/components/ui/label";
@@ -1433,12 +1434,13 @@ function SquadWorkflowSection({
         <div className="space-y-2">
           {toggleFields.map(([key, label, description]) => (
             <label key={key} className={`flex gap-3 rounded-md border p-3 ${canManage ? "cursor-pointer hover:bg-accent/40" : "opacity-70"}`}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={Boolean(draft[key])}
                 disabled={!canManage}
-                onChange={(event) => update(key, event.target.checked as SquadWorkflowPolicy[typeof key])}
-                className="mt-0.5 size-4 accent-foreground"
+                onCheckedChange={(checked) =>
+                  update(key, checked as SquadWorkflowPolicy[typeof key])
+                }
+                className="mt-0.5"
               />
               <span className="space-y-0.5">
                 <span className="block text-caption font-medium">{label}</span>
@@ -1452,7 +1454,7 @@ function SquadWorkflowSection({
           <div className="flex items-center justify-between border-t pt-4">
             <span className="text-[11px] text-muted-foreground">{t(($) => $.workflow_tab.changes_hint)}</span>
             <Button size="sm" onClick={() => void save()} disabled={saving}>
-              {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Save className="size-3.5" />}
               {t(($) => $.workflow_tab.save_button)}
             </Button>
           </div>
