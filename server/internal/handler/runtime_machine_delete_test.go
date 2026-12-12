@@ -18,15 +18,19 @@ import (
 
 func insertMachineRuntime(t *testing.T, ctx context.Context, daemonID, mode, name string) string {
 	t.Helper()
+	// agent_runtime_workspace_daemon_provider_key allows one built-in runtime
+	// per (workspace, daemon, provider), so each fixture row needs its own
+	// provider to put several runtimes on the same machine.
+	provider := "machine-delete-test-" + uuid.NewString()[:8]
 	var runtimeID string
 	if err := testPool.QueryRow(ctx, `
 		INSERT INTO agent_runtime (
 			workspace_id, daemon_id, name, runtime_mode, provider, status,
 			device_info, metadata, owner_id, last_seen_at
 		)
-		VALUES ($1, $2, $3, $4, 'machine-delete-test', 'offline', $5, '{}'::jsonb, $6, now())
+		VALUES ($1, $2, $3, $4, $7, 'offline', $5, '{}'::jsonb, $6, now())
 		RETURNING id
-	`, testWorkspaceID, daemonID, name, mode, name+" device", testUserID).Scan(&runtimeID); err != nil {
+	`, testWorkspaceID, daemonID, name, mode, name+" device", testUserID, provider).Scan(&runtimeID); err != nil {
 		t.Fatalf("insert machine runtime: %v", err)
 	}
 	t.Cleanup(func() {
@@ -184,6 +188,7 @@ func TestDeleteMachine_UnknownDaemonReturnsNotFound(t *testing.T) {
 	w := httptest.NewRecorder()
 	req := newRequest("POST", "/api/runtimes/delete-machine", map[string]any{
 		"daemon_id":                 "machine-delete-missing-" + uuid.NewString(),
+		"runtime_mode":              "local",
 		"expected_active_agent_ids": []string{},
 	})
 	testHandler.DeleteMachine(w, req)

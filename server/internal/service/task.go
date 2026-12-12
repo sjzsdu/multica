@@ -8802,6 +8802,9 @@ func IssueToMap(issue db.Issue, issuePrefix string) map[string]any {
 		"description_revision": issue.DescriptionRevision,
 		"metadata":             util.JSONObjectOrEmpty(issue.Metadata),
 		"properties":           util.JSONObjectOrEmpty(issue.Properties),
+		// Mirrors handler.IssueResponse.AgentExecutionOverrides: always an
+		// array so a client reading either rendering sees the same shape.
+		"agent_execution_overrides": ParseIssueExecutionOverrides(issue.AgentExecutionOverrides),
 	}
 }
 

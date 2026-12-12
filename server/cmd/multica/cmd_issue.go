@@ -611,7 +611,7 @@ var validIssueFields = []string{
 	"assignee_id", "creator_type", "creator_id", "requester_id", "parent_issue_id",
 	"duplicate_of", "blocked_by", "blocked_count", "project_id", "position", "stage", "start_date", "due_date", "created_at",
 	"updated_at", "revision", "last_activity_at", "metadata", "properties",
-	"labels",
+	"labels", "agent_execution_overrides",
 }
 
 // directionalIssueSortColumns are the sort keys for which --direction is

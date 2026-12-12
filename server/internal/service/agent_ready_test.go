@@ -451,7 +451,7 @@ func TestResolveIssueAgentRuntimeHonorsOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve missing: %v", err)
 	}
-	if fallback.RuntimeID != mustParseUUID(t, primary) || fallback.FallbackFrom != "" {
+	if fallback.RuntimeID != mustParseUUID(t, primary) || fallback.FallbackFrom != "primary" {
 		t.Errorf("fallback = %+v, want normal primary chain", fallback)
 	}
 }
