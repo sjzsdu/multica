@@ -552,7 +552,12 @@ jobs:
   # APPLE_APP_SPECIFIC_PASSWORD repo secrets and flip CSC_IDENTITY_AUTO_DISCOVERY
   # to "true" below when signing/notarization is desired.
   desktop:
-    needs: release
+    # `verify` must be a direct dependency: the `needs` context only exposes
+    # jobs listed here, so `needs.verify.outputs.tag_name` below would resolve
+    # to an empty string and checkout would silently fall back to the default
+    # branch — which made `git describe` derive a "-N-g<sha>" version and
+    # publish the desktop installers to a stray release.
+    needs: [verify, release]
     strategy:
       fail-fast: false
       matrix:
