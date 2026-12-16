@@ -561,7 +561,11 @@ jobs:
             target: linux
           - os: windows-latest
             target: win
-          - os: macos-14
+          # macOS arm64 hosted configs (macos-latest / macos-14) fail to
+          # provision for this repository ("configuration ...-arm64-us-default
+          # is not supported"), so build on the Intel runner instead;
+          # electron-builder cross-builds both x64 and arm64 from there.
+          - os: macos-15-intel
             target: mac
     runs-on: ${{ matrix.os }}
     steps:
