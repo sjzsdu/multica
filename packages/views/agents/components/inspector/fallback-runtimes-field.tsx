@@ -228,7 +228,7 @@ export function FallbackRuntimesField({
             <button
               type="button"
               aria-label={t(($) => $.inspector.fallback_add)}
-              className="flex items-center gap-1.5 rounded-lg border border-dashed border-input px-2.5 py-1.5 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex items-center gap-1.5 rounded-lg border border-dashed border-input px-2.5 py-1.5 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
           }
           trigger={

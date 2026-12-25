@@ -340,19 +340,20 @@ func TestPlatformSkillDescriptionNamesEveryDomain(t *testing.T) {
 		"references/batch-changes.md": "batch",
 		// Asking for a decision happens inside issue work, and the brief that
 		// offers `issue question ask` already points at the command.
-		"references/questions.md":      "issue",
-		"references/mentions.md":       "mention",
-		"references/agents.md":         "agent",
-		"references/squads.md":         "squad",
-		"references/autopilots.md":     "autopilot",
-		"references/projects.md":       "project",
-		"references/runtimes.md":       "runtime",
-		"references/connected-apps.md": "connected apps",
-		"references/environments.md":   "local environment",
-		"references/skill-import.md":   "skill import",
-		"references/themes.md":         "theme",
-		"references/inbox.md":          "inbox",
-		"references/docs.md":           "docs",
+		"references/questions.md":       "issue",
+		"references/mentions.md":        "mention",
+		"references/agents.md":          "agent",
+		"references/squads.md":          "squad",
+		"references/squad-workflows.md": "workflow",
+		"references/autopilots.md":      "autopilot",
+		"references/projects.md":        "project",
+		"references/runtimes.md":        "runtime",
+		"references/connected-apps.md":  "connected apps",
+		"references/environments.md":    "local environment",
+		"references/skill-import.md":    "skill import",
+		"references/themes.md":          "theme",
+		"references/inbox.md":           "inbox",
+		"references/docs.md":            "docs",
 	}
 
 	skill, ok := findSkill(t, PlatformSkillName)

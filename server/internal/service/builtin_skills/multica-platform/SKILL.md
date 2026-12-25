@@ -1,6 +1,6 @@
 ---
 name: multica-platform
-description: "Use for Multica actions the brief does not fully cover: issue/PR contracts, sub-issues, wakeups, batch changes, saved views, comment charts/files, mentions, inbox, docs, agents, squads, autopilots, projects, runtimes, local environments, connected apps, skill import, themes. Not for product code you edit."
+description: "Use for Multica actions the brief does not fully cover: issue contracts, sub-issues, wakeups, batch ops, saved views, comment charts, mentions, inbox, docs, agents, squads, squad workflows, autopilots, projects, runtimes, local environments, connected apps, skill import, themes. Not for code edits."
 user-invocable: false
 allowed-tools: Bash(multica *), Bash(git *), Bash(gh *)
 ---
@@ -28,6 +28,7 @@ Read the invariants below, then open the reference(s) your task actually needs
 | `references/docs.md` | Docs (the workspace knowledge base / SSOT): when to create a doc vs deliver on an issue, reading, searching, editing a doc people may be editing live, folders, review comment threads, version history and restore, which doc actions are human-only |
 | `references/agents.md` | Creating, copying or debugging an agent definition: fields, secrets, MCP config, skill binding |
 | `references/squads.md` | Squads: leader routing, roster, member briefs and handoff mode (`leader` / `direct`), recording leader activity, exporting `.squad` packages, and importing/reconstructing a squad from `.squad` / GitHub `SQUAD.md` blueprints |
+| `references/squad-workflows.md` | Squad workflows: the delivery pipeline (stabilization, review, integration, accept, rework), gates and human approval, recording a review or verdict, automatic rounds and human takeover |
 | `references/autopilots.md` | Autopilots: schedule / webhook / manual triggers, `create_issue` vs `run_only`, why one did not fire |
 | `references/projects.md` | Projects and their durable resources (`github_repo`, `local_directory`, worktree mode); project workflows — status columns, handoffs, a `[Project workflow]` block in your prompt, reading or changing a workflow (`multica workflow`, `multica project workflow`); progress, activity and overview (`multica project progress` / `activity` / `overview`) |
 | `references/runtimes.md` | Runtimes, daemons, `repo checkout`, and the task CLI boundary |

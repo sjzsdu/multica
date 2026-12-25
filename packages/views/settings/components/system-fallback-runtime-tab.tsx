@@ -64,7 +64,7 @@ export function SystemFallbackRuntimeTab() {
     >
       <SettingsSection anchor="runtime" title={t(($) => $.fallback_runtime.title)}>
         <SettingsCard>
-          <div className="space-y-2 px-4 py-3.5">
+          <div className="space-y-2 px-4 py-4">
             {isPending ? null : (
               <FallbackRuntimesField
                 value={entry ? [entry] : []}
