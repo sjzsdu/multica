@@ -362,6 +362,7 @@ func TestGetIssue_DefaultResponseKeysUnchanged(t *testing.T) {
 	want := []string{
 		"id", "workspace_id", "number", "identifier", "title", "description", "status",
 		"status_category", "status_name", "priority", "assignee_type", "assignee_id",
+		"agent_execution_overrides",
 		"creator_type", "creator_id", "requester_id", "parent_issue_id", "blocked_by",
 		"blocked_count", "blocking", "duplicate_of", "project_id", "position", "stage",
 		"start_date", "due_date", "created_at", "updated_at", "revision",
