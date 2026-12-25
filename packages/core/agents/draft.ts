@@ -3,6 +3,7 @@ import { isRuntimeUsableForUser } from "../runtimes/access";
 import type {
   Agent,
   AgentDetail,
+  AgentFallbackRuntimeEntry,
   AgentInvocationTargetInput,
   AgentPermissionScope,
   AgentConversationStarter,
@@ -41,6 +42,11 @@ export interface AgentDraft {
   thinkingLevel: string;
   /** Runtime-native execution tier (Codex Speed), scoped to `model`. */
   serviceTier: string;
+  /** Ordered fallback chain of (runtime_id + model) pairs. Tried when
+   *  the primary runtime is blocked (provider quota exhausted, CLI broken,
+   *  model missing, ...). Offline runtimes still queue — see
+   *  ResolveRuntimeWithFallback. */
+  fallbackRuntimes: AgentFallbackRuntimeEntry[];
   skillIds: Set<string>;
   permissionScope: AgentPermissionScope;
   memberIds: Set<string>;
@@ -59,6 +65,7 @@ export const EMPTY_AGENT_DRAFT: AgentDraft = {
   model: "",
   thinkingLevel: "",
   serviceTier: "",
+  fallbackRuntimes: [],
   skillIds: new Set(),
   permissionScope: "private",
   memberIds: new Set(),
@@ -213,6 +220,9 @@ export function buildDuplicateDraft(
     model: keepsRuntime ? source.model ?? "" : "",
     thinkingLevel: keepsRuntime ? source.thinking_level ?? "" : "",
     serviceTier: keepsRuntime ? source.service_tier ?? "" : "",
+    // Always copy the fallback chain — it names runtimes independent of the
+    // primary, so losing it on duplicate would silently drop a safety net.
+    fallbackRuntimes: [...(source.fallback_runtimes ?? [])],
     // A restricted skill can't be added to a new agent by someone who can't
     // open it, so the copy leaves it out (see restrictedSkillsLeftOut).
     skillIds: new Set(source.skills.filter((skill) => !skill.restricted).map((skill) => skill.id)),
@@ -268,6 +278,9 @@ export function buildCreateAgentRequest(options: {
     model: draft.model.trim() || undefined,
     thinking_level: draft.thinkingLevel.trim() || undefined,
     service_tier: draft.serviceTier.trim() || undefined,
+    ...(draft.fallbackRuntimes.length > 0
+      ? { fallback_runtimes: draft.fallbackRuntimes }
+      : {}),
     permission_mode:
       draft.permissionScope === "private" ? "private" : "public_to",
     invocation_targets: buildInvocationTargets(draft),

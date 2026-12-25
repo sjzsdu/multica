@@ -10,6 +10,7 @@ import {
   FolderGit2,
   HardDrive,
   Keyboard,
+  Layers,
   MessagesSquare,
   Mic,
   Palette,
@@ -261,6 +262,13 @@ export function useVisibleSettingsTabs({
               entry("mcp", t(($) => $.page.tabs.mcp), Server, {
                 adminOnly: true,
               }),
+              entry("multica-mcp", t(($) => $.page.tabs.multica_mcp), Plug),
+              entry(
+                "fallback-runtime",
+                t(($) => $.page.tabs.fallback_runtime),
+                Layers,
+                { adminOnly: true },
+              ),
               ...(pluginsEnabled
                 ? [
                     entry("plugins", t(($) => $.page.tabs.plugins), Blocks, {

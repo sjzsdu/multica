@@ -42,6 +42,30 @@ export function useUnbindAgentsAndDeleteRuntime(wsId: string) {
   });
 }
 
+// Retires every runtime registered by one daemon. The machine is a UI
+// grouping, so this is the batch form of useUnbindAgentsAndDeleteRuntime;
+// invalidation matches the single-runtime cascade because every bound agent
+// is unbound and every active task on the machine is cancelled.
+export function useDeleteMachine(wsId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      daemonId,
+      runtimeMode,
+      expectedActiveAgentIds,
+    }: {
+      daemonId: string;
+      runtimeMode: string;
+      expectedActiveAgentIds: string[];
+    }) => api.deleteMachine(daemonId, runtimeMode, expectedActiveAgentIds),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: runtimeKeys.all(wsId) });
+      qc.invalidateQueries({ queryKey: workspaceKeys.agents(wsId) });
+      qc.invalidateQueries({ queryKey: agentTaskSnapshotKeys.all(wsId) });
+    },
+  });
+}
+
 // Confirmed access restriction to private or selected members. Like runtime deletion, this changes
 // runtime rows, agent bindings, and task presence, so every affected server
 // projection is invalidated after the transaction settles.

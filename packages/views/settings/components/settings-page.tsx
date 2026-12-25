@@ -29,6 +29,8 @@ import { KeyboardShortcutsTab } from "./keyboard-shortcuts-tab";
 import { VoiceInputTab } from "./voice-input-tab";
 import { PluginsTab } from "./plugins-tab";
 import { McpTab } from "./mcp-tab";
+import { MulticaMcpTab } from "./multica-mcp-tab";
+import { SystemFallbackRuntimeTab } from "./system-fallback-runtime-tab";
 import { BillingTab } from "./billing-tab";
 import {
   SETTINGS_ANCHOR_ATTR,
@@ -112,6 +114,10 @@ function renderTabContent(
       return <ChannelsTab />;
     case "mcp":
       return <McpTab />;
+    case "multica-mcp":
+      return <MulticaMcpTab />;
+    case "fallback-runtime":
+      return <SystemFallbackRuntimeTab />;
     case "plugins":
       return <PluginsTab />;
     default: {

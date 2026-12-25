@@ -1,5 +1,7 @@
 import { autoUpdater, type UpdateDownloadedEvent } from "electron-updater";
 import { app, BrowserWindow, type MessageBoxOptions, ipcMain } from "electron";
+import { join } from "node:path";
+import { homedir } from "node:os";
 import type {
   ManualUpdateCheckResult,
   UpdatePromptState,
@@ -15,6 +17,17 @@ import {
 import type { DaemonInstallPrep } from "./update-install-gate";
 import { classifyUpdaterError } from "./updater-errors";
 import { type DialogLocale, resolveDialogLocale } from "./dialog-locale";
+import { openExternalSafely } from "./external-url";
+import {
+  downloadMacInstaller,
+  openMacInstaller,
+  readAppUpdateConfig,
+  removeLegacySquirrelCache,
+  resolveMacInstallerAsset,
+  type AppUpdateConfig,
+  type MacInstallerAsset,
+  type UpdateInfoLike,
+} from "./mac-installer";
 
 // Silent background updates: electron-updater downloads on its own as soon
 // as `update-available` fires; we only surface UI when the package is fully
@@ -73,9 +86,40 @@ export interface UpdaterDaemonGate {
   confirmInstallWhileBusy: (activeTasks: number) => Promise<boolean>;
 }
 
+// Everything the macOS DMG installer needs from the outside world. Injected so
+// tests can exercise the flow without touching the network or Finder.
+export interface MacInstallerHooks {
+  readConfig: () => Promise<AppUpdateConfig | null>;
+  download: (
+    asset: MacInstallerAsset,
+    options: { destDir: string; onProgress?: (percent: number) => void },
+  ) => Promise<string>;
+  open: (path: string) => Promise<string>;
+  cleanup?: (cacheDirName: string) => Promise<void>;
+}
+
+const DEFAULT_UPDATER_CACHE_DIR = "@multicadesktop-updater";
+
+function defaultMacInstallerHooks(): MacInstallerHooks {
+  return {
+    readConfig: () => readAppUpdateConfig(process.resourcesPath),
+    download: downloadMacInstaller,
+    open: openMacInstaller,
+    // electron-updater resolves its cache under the OS cache directory; on
+    // macOS that is always ~/Library/Caches.
+    cleanup: (cacheDirName) =>
+      removeLegacySquirrelCache(
+        join(homedir(), "Library", "Caches"),
+        cacheDirName,
+      ),
+  };
+}
+
 export interface SetupAutoUpdaterOptions {
   daemonGate?: UpdaterDaemonGate;
   platform?: NodeJS.Platform;
+  isPackaged?: boolean;
+  macInstaller?: MacInstallerHooks;
   onDownloadStateChange?: (state: UpdaterDownloadState) => void;
   getPreferredPromptWindow?: () => BrowserWindow | null;
 }
@@ -260,9 +304,93 @@ export function setupAutoUpdater(
     return pending;
   }
   const platform = options.platform ?? process.platform;
-  // Only Windows locks a running executable against replacement; macOS and
-  // Linux keep their existing update path untouched.
+  const isPackaged = options.isPackaged ?? app.isPackaged;
+  // Ad-hoc signed macOS builds cannot be installed by Squirrel.Mac, so the
+  // updater downloads the release DMG instead and opens it on install.
+  const macInstaller =
+    platform === "darwin" && isPackaged
+      ? (options.macInstaller ?? defaultMacInstallerHooks())
+      : null;
+  if (macInstaller) {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+  }
+  // Both update paths resolve their Git host from the same generated config.
+  const readUpdateConfig = macInstaller
+    ? macInstaller.readConfig
+    : () => readAppUpdateConfig(process.resourcesPath);
+  // Only Windows locks a running executable against replacement. Packaged
+  // macOS installs through the DMG flow above; unpackaged macOS and Linux keep
+  // their existing update path untouched.
   const daemonGate = platform === "win32" ? (options.daemonGate ?? null) : null;
+
+  let macInstallerPath: string | null = null;
+  let macInstallerDownload: Promise<string> | null = null;
+  let lastUpdateInfo: UpdateInfoLike | null = null;
+
+  // Release notes live on the same Git host the update came from, so ask the
+  // generated publish config instead of hard-coding a product URL.
+  const releaseUrlFor = async (version: string): Promise<string | null> => {
+    const config = await readUpdateConfig();
+    if (!config) return null;
+    const base = `https://github.com/${config.owner}/${config.repo}/releases`;
+    const tag =
+      lastUpdateInfo?.version === version ? lastUpdateInfo.tag : undefined;
+    return `${base}/tag/${encodeURIComponent(tag ?? `v${version}`)}`;
+  };
+
+  const startMacInstallerDownload = (info: UpdateInfoLike): Promise<string> => {
+    if (macInstallerPath) return Promise.resolve(macInstallerPath);
+    if (macInstallerDownload) return macInstallerDownload;
+    if (!macInstaller) {
+      return Promise.reject(new Error("macOS installer is not enabled"));
+    }
+    macInstallerDownload = (async () => {
+      setDownloadState({ status: "downloading", version: info.version });
+      const config = await macInstaller.readConfig();
+      if (!config) {
+        throw new Error("app-update.yml is missing the GitHub owner/repo");
+      }
+      const asset = resolveMacInstallerAsset(info, config);
+      const path = await macInstaller.download(asset, {
+        destDir: join(app.getPath("userData"), "updates"),
+        onProgress: (percent) =>
+          broadcast("updater:download-progress", { percent }),
+      });
+      macInstallerPath = path;
+      setDownloadState({ status: "downloaded", version: info.version });
+      broadcast("updater:update-downloaded", {
+        version: info.version,
+        releaseNotes: info.releaseNotes,
+      });
+      return path;
+    })()
+      .catch((err: unknown) => {
+        console.error("[updater] macOS installer download failed:", err);
+        reportDownloadFailure(err);
+        throw err;
+      })
+      .finally(() => {
+        macInstallerDownload = null;
+      });
+    return macInstallerDownload;
+  };
+
+  if (macInstaller) {
+    // Squirrel's cached zip can never be installed by an ad-hoc signed build;
+    // drop it so stale "update ready" state does not survive a restart.
+    void (async () => {
+      try {
+        const config = await readUpdateConfig();
+        await macInstaller.cleanup?.(
+          config?.updaterCacheDirName ?? DEFAULT_UPDATER_CACHE_DIR,
+        );
+      } catch (err) {
+        console.warn("[updater] failed to clean stale update cache:", err);
+      }
+    })();
+  }
+
   const preferencesFilePath = updaterPreferencesPath(app.getPath("userData"));
   let automaticUpdatesEnabled =
     DEFAULT_UPDATER_PREFERENCES.automaticUpdates;
@@ -511,6 +639,7 @@ export function setupAutoUpdater(
   }
 
   autoUpdater.on("update-available", (info) => {
+    lastUpdateInfo = info as unknown as UpdateInfoLike;
     setDownloadState({ status: "downloading", version: info.version });
     // Forwarded for renderer-side state tracking only; the notification UI
     // does not render an "available" affordance with autoDownload=true.
@@ -518,6 +647,11 @@ export function setupAutoUpdater(
       version: info.version,
       releaseNotes: info.releaseNotes,
     });
+    if (macInstaller) {
+      // electron-updater's own download is disabled on macOS, so fetch the
+      // release DMG with the same background semantics.
+      void startMacInstallerDownload(lastUpdateInfo).catch(() => {});
+    }
   });
 
   autoUpdater.on("download-progress", (progress) => {
@@ -622,10 +756,33 @@ export function setupAutoUpdater(
   // Retained for IPC back-compat with older renderer bundles. With
   // autoDownload=true the renderer no longer triggers this path.
   ipcMain.handle("updater:download", () => {
+    if (macInstaller && lastUpdateInfo) {
+      return startMacInstallerDownload(lastUpdateInfo).then(() => undefined);
+    }
     return autoUpdater.downloadUpdate();
   });
 
   const installUpdate = async () => {
+    if (macInstaller) {
+      // Squirrel.Mac cannot install an ad-hoc signed bundle; hand the user the
+      // downloaded DMG instead of leaving the button silently doing nothing.
+      try {
+        const info =
+          lastUpdateInfo ??
+          ((await checkForUpdatesOnce()) as {
+            updateInfo?: UpdateInfoLike;
+          } | null)?.updateInfo ??
+          null;
+        if (!info) throw new Error("no update information available");
+        const path = macInstallerPath ?? (await startMacInstallerDownload(info));
+        const message = await macInstaller.open(path);
+        if (message) throw new Error(message);
+      } catch (err) {
+        console.error("[updater] failed to open the macOS installer:", err);
+        reportDownloadFailure(err);
+      }
+      return;
+    }
     if (!daemonGate) {
       restarting = true;
       setTimeout(() => { restarting = false; }, INSTALL_QUIT_WATCHDOG_MS);
@@ -636,6 +793,14 @@ export function setupAutoUpdater(
   };
 
   ipcMain.handle("updater:install", installUpdate);
+
+  ipcMain.handle("updater:open-changelog", async (_event, version: unknown) => {
+    if (typeof version !== "string" || version.length === 0) {
+      throw new TypeError("version must be a non-empty string");
+    }
+    const url = await releaseUrlFor(version);
+    if (url) await openExternalSafely(url);
+  });
 
   ipcMain.handle(
     "updater:get-preferences",

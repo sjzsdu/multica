@@ -26,7 +26,7 @@ func (s *TaskService) EnqueueAcceptedComment(ctx context.Context, issue db.Issue
 		}
 		return s.enqueueIssueTaskWithCommentPlan(ctx, issue, accepted.CommentID, nil, false, "", pgtype.UUID{}, pgtype.UUID{}, pgtype.Timestamptz{}, origin, false, false, &accepted)
 	}
-	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, accepted.AgentID, accepted.CommentID, nil, squadID.Valid, squadID, false, "", pgtype.UUID{}, pgtype.UUID{}, origin, false, false, &accepted)
+	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, accepted.AgentID, accepted.CommentID, nil, squadID.Valid, squadID, false, "", pgtype.UUID{}, pgtype.UUID{}, origin, false, false, "", &accepted)
 }
 
 func (s *TaskService) attributionForAcceptedComment(ctx context.Context, accepted db.CommentDeliveryObligation, source attribution.Source) (attribution.Result, error) {

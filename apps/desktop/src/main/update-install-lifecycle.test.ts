@@ -48,6 +48,7 @@ vi.mock("electron", () => ({
     handle: (name: string, fn: IpcHandler) => ctx.ipc.set(name, fn),
     on: vi.fn(),
   },
+  net: { fetch: vi.fn() },
   shell: { openPath: vi.fn() },
 }));
 

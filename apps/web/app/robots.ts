@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 /** Signed-in app routes; crawlers have nothing public to read there. */
 const PRIVATE_ROUTES = [
   "/api/",

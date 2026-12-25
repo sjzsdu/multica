@@ -33,14 +33,14 @@ Multica 把团队已经在用的 Antigravity、Claude Code、Codex 等 Coding Ag
   </a>
 </p>
 
-[官网](https://multica.ai) · [文档](https://multica.ai/docs/zh) · [快速开始](https://multica.ai/docs/zh/cloud-quickstart) · [下载](https://multica.ai/download) · [愿景](VISION.zh.md) · [自托管](https://multica.ai/docs/zh/self-host-quickstart) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
+[官网](https://multica.ai) · [文档](https://multica.ai/docs) · [快速开始](https://multica.ai/docs/cloud-quickstart) · [下载](https://multica.ai/download) · [愿景](VISION.zh.md) · [自部署](SELF_HOSTING.md) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
 **[English](README.md) | 简体中文 | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md)**
 
 </div>
 
 <p align="center">
-  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="Multica 看板：智能体和它们的人类队友一起推进工作" width="100%">
+  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="Multica 看板：六个智能体和它们的人类队友一起推进工作" width="100%">
 </p>
 
 <p align="center">
@@ -159,7 +159,7 @@ diff，全都挂在同一个任务下——没人需要重新捋一遍上下文�
 Antigravity、Claude Code、Codex、Cursor 都行。Multica 负责驱动它们，但不替你安装。
 
 <details>
-<summary><b>整套自托管</b></summary>
+<summary><b>整套自部署</b></summary>
 
 <br/>
 
@@ -176,34 +176,36 @@ irm https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.ps
 multica setup self-host
 ```
 
-这会拉取 GHCR 上的官方镜像，需要 Docker。详见[自托管快速上手](https://multica.ai/docs/zh/self-host-quickstart)。
-如果你选的 GHCR 标签还没发布，可以在代码目录里跑 `make selfhost-build` 兜底。
-
-自托管的服务端每天会发送一份匿名的部署级快照：只有版本号和分桶计数，不含名称、内容或任何标识符。
-在 API 服务端设置 `DO_NOT_TRACK=1` 即可关闭——[具体收集哪些数据](https://multica.ai/docs/zh/environment-variables#观测与统计)。
+这会拉取 GHCR 上的官方镜像，需要 Docker。详见[自部署指南](SELF_HOSTING.md)。如果你选的 GHCR
+标签还没发布，可以在代码目录里跑 `make selfhost-build` 兜底。
 
 </details>
 
-### 五分钟跑通第一个智能体
+---
 
-**1. 接入一台电脑。** 桌面端会自动启动守护进程。用网页版或想再接一台电脑时，打开**团队 → 运行时**，
+## 五分钟跑通第一个智能体
+
+**1. 登录。** 在浏览器里打开 [multica.ai](https://multica.ai)，或者打开
+[Multica 桌面端](https://multica.ai/download)。
+
+**2. 接入一台电脑。** 桌面端会自动启动守护进程。用网页版或想再接一台电脑时，打开**团队 → 运行时**，
 点**添加运行时 → 其他机器或服务器**，在那台电脑的终端里运行弹窗中的两条命令。
 守护进程会为检测到的每种受支持的 CLI 分别注册一个运行时。同一台电脑上装了 Claude Code 和 Codex，就有两个运行时可选。
 
-**2. 创建智能体。** 打开**团队 → 智能体**，点**新建智能体**。在刚接入的电脑下选一个在线工具，
+**3. 创建智能体。** 打开**团队 → 智能体**，点**新建智能体**。在刚接入的电脑下选一个在线工具，
 填好名字，点**创建智能体**。想自动生成配置，可以在创建前点**让 AI 帮我写**。
 
-**3. 派给它一件事。** 新建一个「待办」任务，指派给这个智能体，它就会在你的机器上开始工作。
+**4. 派给它一件事。** 新建一个「待办」任务，指派给这个智能体，它就会在你的机器上开始工作。
 新工作区里，指派「待规划」任务默认也会启动智能体。如果在**设置 → 工作流 → 状态库**中关闭了「待规划」的**自动触发**，准备好后再把任务移到「待办」。
 在任务的**执行日志**里查看进度。默认情况下，智能体交付时会把结果发到评论里，并把任务移到**审核中**。
 
-完整流程：[快速开始](https://multica.ai/docs/zh/cloud-quickstart) · [上手教程](https://multica.ai/docs/zh/tutorial)
+完整流程：[快速开始](https://multica.ai/docs/cloud-quickstart) · [上手教程](https://multica.ai/docs/tutorial)
 
 ---
 
 ## 支持的智能体 CLI
 
-Multica 不自带模型。它驱动的是你本来就装好、登录好的那些智能体 CLI——一共支持 31 种——所以换提供方
+Multica 不自带模型。它驱动的是你本来就装好、登录好的那些智能体 CLI——一共支持 33 种——所以换提供方
 就是切个下拉框，谈不上迁移。守护进程会检测一台机器上所有受支持的 CLI，同一个工作区里不同的智能体可以用不同的 CLI。
 
 | Provider | CLI | Provider | CLI |
@@ -211,6 +213,7 @@ Multica 不自带模型。它驱动的是你本来就装好、登录好的那些
 | Claude Code | `claude` | OpenAI Codex | `codex` |
 | Cursor Agent | `cursor-agent` | GitHub Copilot CLI | `copilot` |
 | OpenCode | `opencode` | OpenClaw | `openclaw` |
+| OpenClaude | `openclaude` | jcode | `jcode` |
 | Hermes | `hermes` | Pi | `pi` |
 | Antigravity | `agy` | CodeBuddy | `codebuddy` |
 | DevEco Code | `deveco` | Grok | `grok` |
@@ -283,7 +286,7 @@ Multica 不自带模型。它驱动的是你本来就装好、登录好的那些
 | --- | --- |
 | Web | Next.js 16 (App Router) |
 | 桌面端 | Electron，复用 Web 的 UI 包 |
-| 移动端 | Expo / React Native（iPhone 与 iPad） |
+| 移动端 | Expo / React Native (iOS) |
 | 后端 | Go (Chi router, sqlc, gorilla/websocket) |
 | 数据库 | PostgreSQL 17（`pgcrypto` + `pg_trgm`） |
 | 智能体运行时 | 本地守护进程拉起任意一种[受支持的智能体 CLI](#支持的智能体-cli) |
@@ -294,7 +297,7 @@ Multica 不自带模型。它驱动的是你本来就装好、登录好的那些
 
 想参与贡献，先看[贡献指南](CONTRIBUTING.md)。
 
-**环境要求：**[Node.js](https://nodejs.org/) 22、[pnpm](https://pnpm.io/) 10.28.2、[Go](https://go.dev/) 1.26.9、[Docker](https://www.docker.com/)
+**环境要求：**[Node.js](https://nodejs.org/) 22、[pnpm](https://pnpm.io/) 10.28.2、[Go](https://go.dev/) 1.26.6、[Docker](https://www.docker.com/)
 
 ```bash
 make dev
@@ -304,7 +307,7 @@ make dev
 然后启动 API 和 Web 应用。要在文档中实时协作编辑，请用 [`make up`](CONTRIBUTING.md#environments) 启动开发环境，它还会启动协作服务。
 
 完整的开发流程、worktree 支持、测试和问题排查见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-iOS 客户端在 [`apps/mobile/`](apps/mobile/)，怎么编译装到自己的设备上见它的
+iOS 客户端在 [`apps/mobile/`](apps/mobile/)，怎么编译装到自己 iPhone 上见它的
 [README](apps/mobile/README.md)。
 
 我们几乎每个工作日都发版，`main` 走得很快——记得常拉最新代码。
@@ -313,7 +316,7 @@ iOS 客户端在 [`apps/mobile/`](apps/mobile/)，怎么编译装到自己的设
 
 ## 为什么叫 "Multica"
 
-**Mult**iplexed **I**nformation and **C**omputing **A**gent —— 向 Multics 致意。那是 20 世纪
+**Mul**tiplexed **I**nformation and **C**omputing **A**gent —— 向 Multics 致意。那是 20 世纪
 60 年代的操作系统，它首创了分时：多个人共享同一台机器，却又都像独占它一样。
 
 此后几十年，软件团队一直是单线程的：一个工程师、一个任务、一次一个上下文切换。我们认为，智能体让
@@ -324,8 +327,8 @@ iOS 客户端在 [`apps/mobile/`](apps/mobile/)，怎么编译装到自己的设
 
 ---
 
-## 许可协议
+## 开源协议
 
 [Multica License](LICENSE) —— Apache License 2.0 全文并入，外加针对托管服务、商业嵌入和品牌标识的
-附加条件。自托管、改代码、在它之上做东西都可以；准确条款以 [LICENSE](LICENSE) 为准，署名信息见
+附加条件。自部署、改代码、在它之上做东西都可以；准确条款以 [LICENSE](LICENSE) 为准，署名信息见
 [NOTICE](NOTICE)。

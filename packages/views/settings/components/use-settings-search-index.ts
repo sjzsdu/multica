@@ -614,6 +614,12 @@ export function useSettingsSearchIndex(
         title: tr(($) => $.desktop.storage.title),
         description: tr(($) => $.desktop.storage.description),
       },
+      {
+        tab: "fallback-runtime",
+        anchor: "runtime",
+        title: t(($) => $.fallback_runtime.title),
+        description: t(($) => $.fallback_runtime.description),
+      },
     ];
 
     const localizedRows = buildRows(t);

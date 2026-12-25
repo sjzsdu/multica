@@ -812,6 +812,17 @@ DELETE FROM vcs_connection WHERE vcs_connection.workspace_id = $1;
 -- That is what the squad_id foreign key's cascade did (MUL-11571).
 SELECT 1 FROM squad WHERE squad.workspace_id = $1 FOR UPDATE;
 
+-- name: DeleteWorkspaceSquadWorkflowData :exec
+-- Squad workflow rows carry no foreign key by project rule, so they are
+-- swept explicitly before the squads and issues they reference go away.
+WITH deleted_approvals AS (
+    DELETE FROM squad_workflow_approval WHERE squad_workflow_approval.workspace_id = $1
+),
+deleted_runs AS (
+    DELETE FROM squad_workflow_run WHERE squad_workflow_run.workspace_id = $1
+)
+DELETE FROM squad_workflow_policy WHERE squad_workflow_policy.workspace_id = $1;
+
 -- name: DeleteWorkspaceSquadsAndSkills :exec
 -- After LockWorkspaceSquadsForDelete: deletes the squad members added since
 -- DeleteWorkspaceLeafData, then the squads.

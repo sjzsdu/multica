@@ -21,6 +21,7 @@ const ctx = vi.hoisted(() => ({
   getVersion: vi.fn(() => "0.3.17"),
   appHandlers: new Map<string, Handler[]>(),
   appQuit: vi.fn(),
+  isPackaged: false,
   userDataPath: "",
   windowByWebContents: new Map<unknown, BrowserWindow>(),
 }));
@@ -53,6 +54,9 @@ vi.mock("electron", () => ({
   app: {
     getVersion: ctx.getVersion,
     getPath: vi.fn(() => ctx.userDataPath),
+    get isPackaged() {
+      return ctx.isPackaged;
+    },
     on: vi.fn((event: string, handler: Handler) => {
       const handlers = ctx.appHandlers.get(event) ?? [];
       handlers.push(handler);
@@ -68,9 +72,12 @@ vi.mock("electron", () => ({
   ipcMain: {
     handle: ctx.ipcHandle,
   },
+  net: { fetch: vi.fn() },
+  shell: { openPath: vi.fn(), openExternal: vi.fn() },
 }));
 
 import { autoUpdater } from "electron-updater";
+import { shell } from "electron";
 import {
   configureMacX64UpdateChannel,
   createElectronBusyInstallPrompt,
@@ -724,7 +731,7 @@ describe("Windows update installation", () => {
     rmSync(ctx.userDataPath, { recursive: true, force: true });
   });
 
-  it("keeps macOS and Linux on the existing install path", async () => {
+  it("keeps unpackaged macOS and Linux on the existing install path", async () => {
     for (const platform of ["darwin", "linux"] as const) {
       const gate = makeGate();
       setupAutoUpdater(() => [], { daemonGate: gate, platform });
@@ -804,6 +811,119 @@ describe("Windows update installation", () => {
       await invokeIpc("updater:install");
       expect(ctx.quitAndInstall).toHaveBeenCalledTimes(2);
     }
+  });
+});
+
+describe("macOS DMG installation", () => {
+  const download = vi.fn(async () => "/tmp/Multica.dmg");
+  const open = vi.fn(async () => "");
+  const readConfig = vi.fn(async () => ({
+    owner: "sjzsdu",
+    repo: "multica",
+    updaterCacheDirName: "@multicadesktop-updater",
+  }));
+  const cleanup = vi.fn(async () => {});
+
+  function setupMac() {
+    return setupAutoUpdater(() => [], {
+      platform: "darwin",
+      isPackaged: true,
+      macInstaller: { readConfig, download, open, cleanup },
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    ctx.userDataPath = mkdtempSync(join(tmpdir(), "multica-updater-mac-"));
+    ctx.handlers.clear();
+    ctx.ipcHandlers.clear();
+    ctx.ipcHandle.mockImplementation((channel: string, handler: IpcHandler) => {
+      ctx.ipcHandlers.set(channel, handler);
+    });
+    ctx.quitAndInstall.mockClear();
+    download.mockClear();
+    open.mockClear();
+    readConfig.mockClear();
+    cleanup.mockClear();
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    rmSync(ctx.userDataPath, { recursive: true, force: true });
+  });
+
+  it("downloads the release DMG instead of the Squirrel zip", async () => {
+    setupMac();
+    expect(autoUpdater.autoDownload).toBe(false);
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+
+    emitUpdater("update-available", {
+      version: "10.15.0",
+      tag: "v10.15.0",
+      files: [
+        {
+          url: "multica-desktop-10.15.0-mac-arm64.dmg",
+          sha512: "hash",
+          size: 10,
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(download).toHaveBeenCalledWith(
+      {
+        fileName: "multica-desktop-10.15.0-mac-arm64.dmg",
+        url: "https://github.com/sjzsdu/multica/releases/download/v10.15.0/multica-desktop-10.15.0-mac-arm64.dmg",
+        sha512: "hash",
+        size: 10,
+      },
+      expect.objectContaining({ destDir: join(ctx.userDataPath, "updates") }),
+    );
+    await expect(invokeIpc("updater:get-download-state")).resolves.toEqual({
+      status: "downloaded",
+      version: "10.15.0",
+    });
+  });
+
+  it("opens the downloaded installer instead of quitting into Squirrel", async () => {
+    setupMac();
+    emitUpdater("update-available", {
+      version: "10.15.0",
+      tag: "v10.15.0",
+      files: [{ url: "Multica.dmg" }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await invokeIpc("updater:install");
+
+    expect(open).toHaveBeenCalledWith("/tmp/Multica.dmg");
+    expect(ctx.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it("cleans the legacy Squirrel cache on startup", async () => {
+    setupMac();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(cleanup).toHaveBeenCalledWith("@multicadesktop-updater");
+  });
+
+  it("opens the GitHub release page for the changelog", async () => {
+    setupMac();
+    emitUpdater("update-available", {
+      version: "10.15.0",
+      tag: "v10.15.0",
+      files: [{ url: "Multica.dmg" }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await invokeIpc("updater:open-changelog", "10.15.0");
+
+    expect(shell.openExternal).toHaveBeenCalledWith(
+      "https://github.com/sjzsdu/multica/releases/tag/v10.15.0",
+    );
   });
 });
 

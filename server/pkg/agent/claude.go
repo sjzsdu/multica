@@ -68,16 +68,29 @@ func claudeReportsCommandLifecycle(version string) bool {
 // claudeBackend implements Backend by spawning the Claude Code CLI
 // with --output-format stream-json.
 type claudeBackend struct {
-	cfg Config
+	cfg               Config
+	defaultExecutable string
+	providerLabel     string
+}
+
+func (b *claudeBackend) runtimeLabel() string {
+	if b.providerLabel != "" {
+		return b.providerLabel
+	}
+	return "claude"
 }
 
 func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOptions) (*Session, error) {
 	execPath := b.cfg.ExecutablePath
 	if execPath == "" {
-		execPath = "claude"
+		execPath = b.defaultExecutable
+		if execPath == "" {
+			execPath = "claude"
+		}
 	}
+	runtimeLabel := b.runtimeLabel()
 	if _, err := exec.LookPath(execPath); err != nil {
-		return nil, fmt.Errorf("claude executable not found at %q: %w", execPath, err)
+		return nil, fmt.Errorf("%s executable not found at %q: %w", runtimeLabel, execPath, err)
 	}
 
 	timeout := opts.Timeout
@@ -444,15 +457,15 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 		completionGuardError := ""
 		switch {
 		case sawAsyncLaunch:
-			completionGuardError = "claude launched an async background task; Multica-managed runs require foreground execution"
+			completionGuardError = runtimeLabel + " launched an async background task; Multica-managed runs require foreground execution"
 		case backgroundPending != "":
 			// The run ended before the work it started reported back: the
 			// process exited, or a CLI that reports no session state ended its
 			// turn with tasks still running. Its answer is not the final one.
-			completionGuardError = "claude ended before the background work it started reported back (" + backgroundPending + ")"
+			completionGuardError = runtimeLabel + " ended before the background work it started reported back (" + backgroundPending + ")"
 		}
 		finalStatus, finalOutput, finalError := finalizeStreamResult(
-			"claude",
+			runtimeLabel,
 			timeout,
 			runErr,
 			writeErr,
@@ -480,10 +493,10 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 			finalError += " (claude was waiting on background work it started: " + pendingAtStop + ")"
 		}
 		if finalError != "" {
-			finalError = withAgentStderr(finalError, "claude", stderrTail)
+			finalError = withAgentStderr(finalError, runtimeLabel, stderrTail)
 		}
 		logStreamProtocolObservation(b.cfg.Logger, streamProtocolObservation{
-			provider:                   "claude",
+			provider:                   runtimeLabel,
 			cliVersion:                 b.cfg.CLIVersion,
 			model:                      opts.Model,
 			exitCode:                   streamProcessExitCode(exitErr),
@@ -500,7 +513,7 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 			anthropicBaseURLConfigured: strings.TrimSpace(b.cfg.Env["ANTHROPIC_BASE_URL"]) != "",
 		})
 
-		b.cfg.Logger.Info("claude finished",
+		b.cfg.Logger.Info(runtimeLabel+" finished",
 			"pid", proc.cmd.Process.Pid,
 			"warm_hit", warmHit,
 			"parked", parked,
@@ -520,7 +533,7 @@ func (b *claudeBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 					usage = resultUsage
 				}
 			}
-			b.cfg.Logger.Info("claude resume was rejected; dropping session id and signalling fresh-session retry",
+			b.cfg.Logger.Info(runtimeLabel+" resume was rejected; dropping session id and signalling fresh-session retry",
 				"requested_resume", opts.ResumeSessionID,
 				"emitted_session", sessionID,
 			)

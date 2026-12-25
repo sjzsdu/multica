@@ -13,6 +13,7 @@ export const ISSUE_SIDEBAR_SECTIONS = [
   "relations",
   "pull_requests",
   "environments",
+  "execution_settings",
   "deliverables",
   "apps",
   "execution_log",

@@ -73,7 +73,8 @@ INSERT INTO agent (
     instructions, custom_env, custom_args, mcp_config, model, thinking_level,
     service_tier, conversation_starters,
     composio_toolkit_allowlist, permission_mode,
-    custom_env_sealed, custom_args_sealed, mcp_config_sealed
+    custom_env_sealed, custom_args_sealed, mcp_config_sealed,
+    fallback_runtimes
 )
 SELECT
     $1, $2, $3, $4, $5,
@@ -82,7 +83,8 @@ SELECT
     $17, COALESCE(sqlc.narg('conversation_starters')::jsonb, '[]'::jsonb),
     sqlc.narg('composio_toolkit_allowlist')::text[],
     COALESCE(sqlc.narg('permission_mode')::text, 'private'),
-    sqlc.narg('custom_env_sealed')::bytea, sqlc.narg('custom_args_sealed')::bytea, sqlc.narg('mcp_config_sealed')::bytea
+    sqlc.narg('custom_env_sealed')::bytea, sqlc.narg('custom_args_sealed')::bytea, sqlc.narg('mcp_config_sealed')::bytea,
+    COALESCE(sqlc.narg('fallback_runtimes')::jsonb, '[]'::jsonb)
 WHERE EXISTS (SELECT 1 FROM workspace WHERE workspace.id = $1 FOR KEY SHARE)
 RETURNING *;
 
@@ -241,6 +243,7 @@ UPDATE agent SET
     conversation_starters = COALESCE(sqlc.narg('conversation_starters'), conversation_starters),
     composio_toolkit_allowlist = COALESCE(sqlc.narg('composio_toolkit_allowlist')::text[], composio_toolkit_allowlist),
     tool_details_visibility = COALESCE(sqlc.narg('tool_details_visibility'), tool_details_visibility),
+    fallback_runtimes = COALESCE(sqlc.narg('fallback_runtimes')::jsonb, fallback_runtimes),
     updated_at = now()
 WHERE id = $1
 RETURNING *;
@@ -455,7 +458,8 @@ SELECT id, agent_id, issue_id, status, priority, dispatched_at, started_at,
        channel_context_revision, comment_thread_id, cancelled_by_type,
        cancelled_by_id, cancelled_by_name, issue_snapshot, workflow_step,
        usage_squad_id, doc_id, doc_thread_id, doc_comment_id,
-       transcript_purged_at, transcript_purged_by, first_dispatched_at
+       transcript_purged_at, transcript_purged_by, first_dispatched_at,
+       runtime_source, model
 FROM agent_task_queue
 WHERE agent_id = @agent_id
   -- Apply visibility before LIMIT so hidden fallbacks cannot end a page early.
@@ -496,22 +500,38 @@ LIMIT @page_limit;
 -- the comment is gone. The check reads enqueue_agent, so it runs after
 -- lock_task_owner_rows has locked the issue: a comment delete holds the issue
 -- and then the comment, and locking the comment first would deadlock with it.
+-- A task may explicitly pin an issue-level execution override instead of the
+-- agent's bound runtime (runtime_source = 'issue_override'). The override wins
+-- over agent.runtime_id, but the owner-row fence still locks the runtime the
+-- row will actually reference so workspace teardown cannot race this insert.
 WITH enqueue_agent AS MATERIALIZED (
-    SELECT a.id, COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid) AS runtime_id
+    SELECT a.id,
+           CASE
+               WHEN sqlc.narg('runtime_source')::text = 'issue_override' THEN sqlc.narg(runtime_id)::uuid
+               ELSE COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid)
+           END AS runtime_id
     FROM agent a
     WHERE a.id = sqlc.arg(agent_id)
-      AND lock_task_owner_rows(a.id, sqlc.narg(issue_id), COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid))
+      AND lock_task_owner_rows(
+            a.id,
+            sqlc.narg(issue_id),
+            CASE
+                WHEN sqlc.narg('runtime_source')::text = 'issue_override' THEN sqlc.narg(runtime_id)::uuid
+                ELSE COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid)
+            END)
     FOR KEY SHARE OF a
 )
 INSERT INTO agent_task_queue (
-    agent_id, runtime_id, issue_id, status, priority, trigger_comment_id,
+    agent_id, runtime_id, runtime_source, model, issue_id, status, priority, trigger_comment_id,
     coalesced_comment_ids, trigger_summary, force_fresh_session, is_leader_task, handoff_note,
     squad_id, usage_squad_id, context, originator_user_id, accountable_user_id, runtime_mcp_overlay, runtime_connected_apps,
     originator_source, delegated_from_task_id, rule_version_id, rerun_of_task_id, trigger_evidence_kind, trigger_evidence_ref_id,
     workflow_step, fire_at, id
 )
 SELECT
-    sqlc.arg(agent_id), enqueue_agent.runtime_id, sqlc.narg(issue_id),
+    sqlc.arg(agent_id), enqueue_agent.runtime_id,
+    COALESCE(sqlc.narg('runtime_source')::text, 'agent'), sqlc.narg(model),
+    sqlc.narg(issue_id),
     CASE WHEN sqlc.narg(fire_at)::timestamptz IS NULL THEN 'queued' ELSE 'deferred' END,
     sqlc.arg(priority), sqlc.narg(trigger_comment_id),
     COALESCE(sqlc.narg(coalesced_comment_ids)::uuid[], '{}'),
@@ -532,6 +552,10 @@ SELECT
     END || CASE
         WHEN sqlc.narg(workflow_handoff_revision)::bigint IS NOT NULL
         THEN jsonb_build_object('workflow_handoff_revision', sqlc.narg(workflow_handoff_revision)::bigint)
+        ELSE '{}'::jsonb
+    END || CASE
+        WHEN COALESCE(sqlc.narg('workflow_dispatch_key')::text, '') <> ''
+        THEN jsonb_build_object('workflow_dispatch_key', sqlc.narg('workflow_dispatch_key')::text)
         ELSE '{}'::jsonb
     END, '{}'::jsonb),
     sqlc.narg(originator_user_id),
@@ -573,14 +597,24 @@ RETURNING *;
 -- lock_task_owner_rows has locked the issue: a comment delete holds the issue
 -- and then the comment, and locking the comment first would deadlock with it.
 WITH enqueue_agent AS MATERIALIZED (
-    SELECT a.id, COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid) AS runtime_id
+    SELECT a.id,
+           CASE
+               WHEN sqlc.narg('runtime_source')::text = 'issue_override' THEN sqlc.narg(runtime_id)::uuid
+               ELSE COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid)
+           END AS runtime_id
     FROM agent a
     WHERE a.id = sqlc.arg(agent_id)
-      AND lock_task_owner_rows(a.id, sqlc.narg(issue_id), COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid))
+      AND lock_task_owner_rows(
+            a.id,
+            sqlc.narg(issue_id),
+            CASE
+                WHEN sqlc.narg('runtime_source')::text = 'issue_override' THEN sqlc.narg(runtime_id)::uuid
+                ELSE COALESCE(a.runtime_id, sqlc.narg(runtime_id)::uuid)
+            END)
     FOR KEY SHARE OF a
 )
 INSERT INTO agent_task_queue (
-    agent_id, runtime_id, issue_id, status, priority, trigger_comment_id,
+    agent_id, runtime_id, runtime_source, model, issue_id, status, priority, trigger_comment_id,
     coalesced_comment_ids, trigger_summary, force_fresh_session, is_leader_task, handoff_note,
     squad_id, usage_squad_id, context, originator_user_id, accountable_user_id, runtime_mcp_overlay, runtime_connected_apps,
     originator_source, delegated_from_task_id, rule_version_id, rerun_of_task_id,
@@ -588,7 +622,9 @@ INSERT INTO agent_task_queue (
     workflow_step, id
 )
 SELECT
-    sqlc.arg(agent_id), enqueue_agent.runtime_id, sqlc.narg(issue_id), 'deferred', sqlc.arg(priority), sqlc.narg(trigger_comment_id),
+    sqlc.arg(agent_id), enqueue_agent.runtime_id,
+    COALESCE(sqlc.narg('runtime_source')::text, 'agent'), sqlc.narg(model),
+    sqlc.narg(issue_id), 'deferred', sqlc.arg(priority), sqlc.narg(trigger_comment_id),
     COALESCE(sqlc.narg(coalesced_comment_ids)::uuid[], '{}'),
     sqlc.narg(trigger_summary),
     COALESCE(sqlc.narg('force_fresh_session')::boolean, FALSE),
@@ -736,7 +772,7 @@ WHERE id = $1 AND issue_id IS NULL
 -- the task, and a parent deleted meanwhile (a committed purge page, which does
 -- not lock the owner) yields no row.
 INSERT INTO agent_task_queue (
-    agent_id, runtime_id, issue_id, chat_session_id, autopilot_run_id,
+    agent_id, runtime_id, runtime_source, model, issue_id, chat_session_id, autopilot_run_id,
     doc_id, doc_thread_id, doc_comment_id,
     status, priority, trigger_comment_id, coalesced_comment_ids, trigger_summary, context,
     session_id, work_dir,
@@ -748,7 +784,13 @@ INSERT INTO agent_task_queue (
     channel_context_revision, handoff_note, workflow_step, id
 )
 SELECT
-    p.agent_id, COALESCE(a.runtime_id, p.runtime_id), p.issue_id, p.chat_session_id, p.autopilot_run_id,
+    p.agent_id,
+    -- An issue-override retry keeps the parent's pinned runtime and model; an
+    -- ordinary retry follows the agent's current binding as before.
+    CASE WHEN p.runtime_source = 'issue_override' THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END,
+    p.runtime_source,
+    CASE WHEN p.runtime_source = 'issue_override' THEN p.model END,
+    p.issue_id, p.chat_session_id, p.autopilot_run_id,
     p.doc_id, p.doc_thread_id, p.doc_comment_id,
     CASE WHEN sqlc.narg(fire_at)::timestamptz IS NOT NULL THEN 'deferred' ELSE 'queued' END,
     CASE WHEN p.chat_session_id IS NOT NULL THEN GREATEST(p.priority, 3) ELSE p.priority END,
@@ -942,7 +984,8 @@ SELECT
     END,
     CASE WHEN p.failure_reason IS NOT DISTINCT FROM 'codex_semantic_inactivity'
               OR COALESCE((p.context->>'isolated_session')::boolean, FALSE)
-              OR COALESCE(a.runtime_id, p.runtime_id) IS DISTINCT FROM p.runtime_id THEN NULL
+              OR (CASE WHEN p.runtime_source = 'issue_override' THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END)
+                 IS DISTINCT FROM p.runtime_id THEN NULL
          ELSE p.session_id END,
     p.work_dir,
     p.attempt + 1, COALESCE(sqlc.narg(max_attempts)::int, p.max_attempts), p.id,
@@ -969,7 +1012,8 @@ SELECT
 FROM agent_task_queue p
 LEFT JOIN agent a ON a.id = p.agent_id
 WHERE p.id = $1
-  AND CASE WHEN lock_task_owner_rows(p.agent_id, p.issue_id, COALESCE(a.runtime_id, p.runtime_id))
+  AND CASE WHEN lock_task_owner_rows(p.agent_id, p.issue_id,
+        CASE WHEN p.runtime_source = 'issue_override' THEN p.runtime_id ELSE COALESCE(a.runtime_id, p.runtime_id) END)
       THEN (p.trigger_comment_id IS NULL OR EXISTS (
                 SELECT 1 FROM comment WHERE comment.id = p.trigger_comment_id FOR KEY SHARE
             ))
@@ -1077,6 +1121,9 @@ reassigned AS (
     SET runtime_id = @new_runtime_id
     WHERE agent_id = @agent_id
       AND status IN ('queued', 'deferred')
+      -- Issue-level execution overrides are pinned on purpose; rebinding the
+      -- agent must not silently move them to the new primary runtime.
+      AND runtime_source <> 'issue_override'
       AND runtime_id IS DISTINCT FROM @new_runtime_id
       AND (SELECT ok FROM fence)
     RETURNING id
@@ -1273,6 +1320,19 @@ SELECT atq.* FROM agent_task_queue atq
 JOIN agent a ON a.id = atq.agent_id
 WHERE atq.id = $1 AND a.workspace_id = $2;
 
+-- name: HasQueuedOverrideTaskForAgentOnRuntime :one
+-- A daemon polls per runtime, not per agent binding. An issue-level execution
+-- override deliberately pins work to a runtime other than the agent's primary
+-- one, so the pre-claim "agent rebound" fast path must let those rows through
+-- instead of rejecting the poll before ClaimAgentTask can see them.
+SELECT EXISTS (
+    SELECT 1 FROM agent_task_queue atq
+    WHERE atq.agent_id = @agent_id
+      AND atq.runtime_id = @runtime_id
+      AND atq.runtime_source = 'issue_override'
+      AND atq.status IN ('queued', 'deferred')
+);
+
 -- name: ClaimAgentTask :one
 -- Claims the next queued task for an agent on one healthy runtime, enforcing
 -- per-(issue, agent) serialization:
@@ -1302,7 +1362,9 @@ WHERE id = (
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
             -- A task's persisted runtime is not authority after an agent rebind.
-            AND a.runtime_id = atq.runtime_id
+            -- An issue-level override task is intentionally pinned to a runtime
+            -- other than the agent's primary binding.
+            AND (a.runtime_id = atq.runtime_id OR atq.runtime_source = 'issue_override')
             -- Queued private-runtime rows are claimable so the handler can
             -- settle an owner mismatch through the existing FailTask path
             -- before daemon delivery. Public runtimes remain shareable across
@@ -1492,7 +1554,9 @@ WHERE id = (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- An issue-level override task is intentionally pinned to a runtime
+            -- other than the agent's primary binding.
+            AND (a.runtime_id = atq.runtime_id OR atq.runtime_source = 'issue_override')
             AND (
                 r.visibility = 'public'
                 OR (
@@ -1543,7 +1607,9 @@ WITH candidates AS MATERIALIZED (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- An issue-level override task is intentionally pinned to a runtime
+            -- other than the agent's primary binding.
+            AND (a.runtime_id = atq.runtime_id OR atq.runtime_source = 'issue_override')
             AND (
                 r.visibility = 'public'
                 OR (
@@ -1594,7 +1660,9 @@ WITH candidates AS MATERIALIZED (
           FROM agent a
           JOIN agent_runtime r ON r.id = atq.runtime_id
           WHERE a.id = atq.agent_id
-            AND a.runtime_id = atq.runtime_id
+            -- An issue-level override task is intentionally pinned to a runtime
+            -- other than the agent's primary binding.
+            AND (a.runtime_id = atq.runtime_id OR atq.runtime_source = 'issue_override')
             AND (
                 r.visibility = 'public'
                 OR (
@@ -3017,6 +3085,20 @@ LIMIT 1;
 SELECT * FROM agent_task_queue
 WHERE runtime_id = $1 AND status IN ('queued', 'dispatched')
 ORDER BY priority DESC, created_at ASC;
+
+-- name: ListOverrideClaimCandidateAgents :many
+-- Agents whose queued issue-level execution override is pinned to one of the
+-- runtimes. ListClaimCandidateAgents only reaches agents bound to the runtime
+-- themselves, so an override task pinned to another runtime needs its own
+-- candidate pass or the poller never tries its agent.
+SELECT DISTINCT a.id AS agent_id, atq.runtime_id
+FROM agent_task_queue atq
+JOIN agent a ON a.id = atq.agent_id
+JOIN agent_runtime r ON r.id = atq.runtime_id
+WHERE atq.runtime_source = 'issue_override'
+  AND atq.status = 'queued'
+  AND r.id = ANY(@runtime_ids::uuid[])
+  AND r.visibility IN ('public', 'private');
 
 -- name: CancelSupersededDeferredRetriesForRuntimes :many
 -- Cancels deferred auto-retry rows that a newer active task has already

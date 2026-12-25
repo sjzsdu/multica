@@ -617,7 +617,7 @@ var validIssueFields = []string{
 	"assignee_id", "creator_type", "creator_id", "requester_id", "parent_issue_id",
 	"duplicate_of", "blocked_by", "blocked_count", "project_id", "position", "stage", "start_date", "due_date", "created_at",
 	"updated_at", "revision", "last_activity_at", "metadata", "properties",
-	"labels",
+	"labels", "agent_execution_overrides",
 }
 
 // validIssueListFields are the --fields values `issue list` accepts:
@@ -2047,7 +2047,11 @@ func runIssueCreate(cmd *cobra.Command, _ []string) error {
 	// locates the issue deterministically by origin instead of "most
 	// recent issue by this agent", which is racy when max_concurrent_tasks
 	// > 1 and the agent is creating other issues in parallel.
-	if taskID := os.Getenv("MULTICA_QUICK_CREATE_TASK_ID"); taskID != "" {
+	taskID := os.Getenv("MULTICA_QUICK_CREATE_TASK_ID")
+	if cred, _, ok := resolveDaemonIdentity(); ok {
+		taskID = cred.QuickCreateTaskID
+	}
+	if taskID != "" {
 		body["origin_type"] = "quick_create"
 		body["origin_id"] = taskID
 	}

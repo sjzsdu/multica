@@ -41,7 +41,7 @@ lock-in.
 </div>
 
 <p align="center">
-  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="A Multica board where agents and their human teammates are moving work across columns" width="100%">
+  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="A Multica board where six agents and their human teammates are moving work across columns" width="100%">
 </p>
 
 <p align="center">
@@ -96,8 +96,8 @@ How it compares: [Linear and Jira](https://multica.ai/docs/compare/linear-jira) 
   <img src="docs/assets/readme/team.webp" alt="An agent's page in Multica: Builder is online and working on an issue, next to its recent runs, runtime, and success rate" width="100%">
 </p>
 
-- **[The agent CLIs you already use](#supported-agent-clis-31) →** Antigravity, Claude Code, Codex, Cursor, Copilot, OpenCode, and more.
-- **[Agents as teammates](https://multica.ai/docs/agents) →** Give each one a name and choose a runtime — they show up on the board like anyone else.
+- **[The agent CLIs you already use](#supported-agent-clis-33) →** Antigravity, Claude Code, Codex, Cursor, Copilot, Kimi, OpenCode, and more.
+- **[Agents as teammates](https://multica.ai/docs/agents) →** Give each one a name, a provider, and a runtime — they show up on the board like anyone else.
 - **[Squads](https://multica.ai/docs/squads) →** Put agents and people on one team; the leader routes the work.
 - **[Skills](https://multica.ai/docs/skills) →** Turn a solved problem into a playbook every agent reuses.
 - **[Your own runtime](https://multica.ai/docs/daemon-runtimes) →** The daemon runs your tools on your laptop or server. Execution logs sent to Multica can include code snippets.
@@ -135,7 +135,7 @@ How it compares: [Linear and Jira](https://multica.ai/docs/compare/linear-jira) 
 *Your machines, your Git host, your rules — with an audit trail that includes the robots.*
 
 - **[Self-host everything](SELF_HOSTING.md) →** Docker Compose or Helm, on your own infrastructure.
-- **[Your Git host](https://multica.ai/docs/vcs-integration) →** GitHub, GitLab, Gitea, or Forgejo — self-hosted included.
+- **[Any Git host](https://multica.ai/docs/vcs-integration) →** GitHub, GitLab, Gitea, or Forgejo — self-hosted included.
 - **[Workspaces](https://multica.ai/docs/workspaces) →** Separate agents, issues, and settings per team.
 - **[Roles](https://multica.ai/docs/members-roles) and [access scopes](https://multica.ai/docs/agents#permissions-and-access) →** Give guests access to selected projects, manage workspace roles, and choose who can run each agent.
 - **[Security model](https://multica.ai/docs/security-model) →** What an agent can reach, and what it can't.
@@ -163,8 +163,62 @@ How it compares: [Linear and Jira](https://multica.ai/docs/compare/linear-jira) 
 Self-hosting for use inside your organization is free under the [license](#license).
 
 The one prerequisite: the machine that will run agents needs at least one
-[supported agent CLI](#supported-agent-clis-31) installed and signed in — Antigravity, Claude Code,
+[supported agent CLI](#supported-agent-clis-33) installed and signed in — Antigravity, Claude Code,
 Codex, Cursor, and friends. Multica drives them; it doesn't ship them.
+
+### Local all-in-one web from a checkout
+
+If you want a fully local trial from this repository, build and install the embedded CLI, then
+start the whole stack with one command:
+
+```bash
+make install
+multica web
+```
+
+`make install` builds the Next.js web app as an embedded standalone bundle, builds the Go CLI, and
+installs `multica` to `~/.local/bin/multica`. Make sure `~/.local/bin` is on your `PATH`.
+
+`multica web` starts the embedded web UI on `http://127.0.0.1:9393`, plus the local Go backend, PostgreSQL setup and migrations,
+local auth, and the agent daemon. In foreground mode, pressing `Ctrl-C` stops the web/backend
+processes and the daemon so stale local services are not left behind.
+
+Use daemon mode when you want the whole local stack to detach from the current terminal:
+
+```bash
+multica web --daemon   # start frontend, backend, local auth, and daemon in the background
+multica web status     # show URLs, PID, binary version, and log path
+multica web stop       # stop frontend, backend, and daemon
+multica web restart    # stop the old session and start again with the current multica binary
+```
+
+After updating the CLI with `make install`, run `multica web restart` so the background session is
+recreated with the newly installed binary instead of an older process.
+
+Requirements for local all-in-one mode:
+
+- Node.js, because the embedded frontend is a Next.js standalone server that still runs on Node.
+- Go and pnpm, when building from source with `make install`.
+- PostgreSQL with pgvector. Docker is not required if you already run PostgreSQL locally.
+- At least one supported agent CLI installed and authenticated on the machine running the daemon.
+
+For a local Homebrew PostgreSQL setup, put the local mode settings in `.env` before running
+`multica web`:
+
+```env
+MULTICA_POSTGRES_MODE=local
+MULTICA_LOCAL_AUTH=true
+MULTICA_LOCAL_AUTH_EMAIL=local@multica.dev
+```
+
+Useful local commands:
+
+```bash
+multica local status   # show the current local web/backend session
+multica local login    # create and store a local CLI token
+multica auth status    # show which backend the CLI is authenticated against
+multica daemon status  # show runtime/daemon state
+```
 
 <details>
 <summary><b>Self-hosting the whole thing</b></summary>
@@ -188,24 +242,25 @@ This pulls the official images from GHCR and requires Docker. See the
 [Self-Hosting Guide](SELF_HOSTING.md); if the selected GHCR tag has not been published yet,
 fall back to `make selfhost-build` from a checkout.
 
-A self-hosted server sends one anonymous, deployment-level snapshot a day: the release version
-plus bucketed counts, with no names, content, or IDs. Set `DO_NOT_TRACK=1` on the API server to
-turn it off — [what's collected](SELF_HOSTING.md#anonymous-deployment-telemetry).
-
 </details>
 
-### Your first agent in five minutes
+---
 
-**1. Connect a computer.** Desktop starts the daemon for you. On the web, or to add another
+## Your first agent in five minutes
+
+**1. Sign in.** [multica.ai](https://multica.ai) in the browser, or open
+[Multica Desktop](https://multica.ai/download).
+
+**2. Connect a computer.** Desktop starts the daemon for you. On the web, or to add another
 computer, open **Team → Runtimes**, click **Add runtime → Other machine or server**, and run the
 two commands in a terminal on that computer. The daemon registers a separate *runtime* for each
 supported CLI it detects. Claude Code and Codex on the same laptop give you two choices.
 
-**2. Create an agent.** Open **Team → Agents** and click **New agent**. Choose an online tool
+**3. Create an agent.** Open **Team → Agents** and click **New agent**. Choose an online tool
 under the computer you just connected. Give the agent a name and click **Create agent**.
 For help drafting the configuration, click **Let AI write it** before creating the agent.
 
-**3. Assign it something.** Create an issue in **Todo** and assign it to the agent to start a run
+**4. Assign it something.** Create an issue in **Todo** and assign it to the agent to start a run
 on your machine. **Backlog** also starts runs by default in new workspaces. If **Auto-start** is off
 for Backlog under **Settings → Workflows → Status library**, move the issue to **Todo** when you're ready.
 Follow progress in the issue's **Execution log**. By default, the agent posts the result in a comment
@@ -215,10 +270,10 @@ Full walkthrough: [Quickstart](https://multica.ai/docs/cloud-quickstart) · [Tut
 
 ---
 
-## Supported agent CLIs (31)
+## Supported agent CLIs (33)
 
 Multica does not ship a model. It drives the agent CLIs you already have installed and
-authenticated — 31 of them — so switching providers is a dropdown, not a migration. The daemon
+authenticated — 33 of them — so switching providers is a dropdown, not a migration. The daemon
 detects every supported CLI on a machine, and different agents in one workspace can use different CLIs.
 
 | Provider | CLI | Provider | CLI |
@@ -226,6 +281,7 @@ detects every supported CLI on a machine, and different agents in one workspace 
 | Claude Code | `claude` | OpenAI Codex | `codex` |
 | Cursor Agent | `cursor-agent` | GitHub Copilot CLI | `copilot` |
 | OpenCode | `opencode` | OpenClaw | `openclaw` |
+| OpenClaude | `openclaude` | jcode | `jcode` |
 | Hermes | `hermes` | Pi | `pi` |
 | Antigravity | `agy` | CodeBuddy | `codebuddy` |
 | DevEco Code | `deveco` | Grok | `grok` |
@@ -300,10 +356,10 @@ and [Português (Brasil)](https://multica.ai/docs/pt-BR).
 | --- | --- |
 | Web | Next.js 16 (App Router) |
 | Desktop | Electron, sharing the web UI packages |
-| Mobile | Expo / React Native (iPhone and iPad) |
+| Mobile | Expo / React Native (iOS) |
 | Backend | Go (Chi router, sqlc, gorilla/websocket) |
 | Database | PostgreSQL 17 (`pgcrypto` + `pg_trgm`) |
-| Agent runtime | Local daemon executing any [supported agent CLI](#supported-agent-clis-31) |
+| Agent runtime | Local daemon executing any [supported agent CLI](#supported-agent-clis-33) |
 
 ---
 
@@ -311,7 +367,7 @@ and [Português (Brasil)](https://multica.ai/docs/pt-BR).
 
 Contributors: start with the [Contributing Guide](CONTRIBUTING.md).
 
-**Prerequisites:** [Node.js](https://nodejs.org/) 22, [pnpm](https://pnpm.io/) 10.28.2, [Go](https://go.dev/) 1.26.9, [Docker](https://www.docker.com/)
+**Prerequisites:** [Node.js](https://nodejs.org/) 22, [pnpm](https://pnpm.io/) 10.28.2, [Go](https://go.dev/) 1.26.6, [Docker](https://www.docker.com/)
 
 ```bash
 make dev
@@ -324,7 +380,7 @@ runs the collaboration service.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, worktree support, testing, and
 troubleshooting. The iOS client lives in [`apps/mobile/`](apps/mobile/) — its
-[README](apps/mobile/README.md) covers building it onto your own device.
+[README](apps/mobile/README.md) covers building it onto your own iPhone.
 
 We release most weekdays, so `main` moves quickly — pull often.
 
@@ -332,7 +388,7 @@ We release most weekdays, so `main` moves quickly — pull often.
 
 ## Why "Multica"?
 
-**Mult**iplexed **I**nformation and **C**omputing **A**gent — a nod to Multics, the 1960s
+**Mul**tiplexed **I**nformation and **C**omputing **A**gent — a nod to Multics, the 1960s
 operating system that introduced time-sharing so several people could use one machine as if each
 had it to themselves.
 

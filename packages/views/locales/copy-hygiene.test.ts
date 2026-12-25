@@ -49,6 +49,35 @@ const ALLOWED_PLACEHOLDER_DIFFS = new Set<string>([
   "es/issues:batch.update_partial_one",
   "ru/issues:batch.update_partial_one",
   "ru/issues:batch.delete_dialog_desc_one",
+  // The storage-migration section derives its `{{…_noun}}` values from English
+  // literals ("attachment"/"attachments", "file"/"files") because English is
+  // the only locale that inflects the noun. Every other locale hard-codes the
+  // localised noun instead of interpolating an English word into the sentence,
+  // so the noun placeholders are intentionally absent from these keys.
+  "zh-Hans/settings:workspace.storage_migration_pending",
+  "zh-Hans/settings:workspace.storage_migration_running",
+  "zh-Hans/settings:workspace.storage_migration_finished",
+  "zh-Hant/settings:workspace.storage_migration_pending",
+  "zh-Hant/settings:workspace.storage_migration_running",
+  "zh-Hant/settings:workspace.storage_migration_finished",
+  "ja/settings:workspace.storage_migration_pending",
+  "ja/settings:workspace.storage_migration_running",
+  "ja/settings:workspace.storage_migration_finished",
+  "ko/settings:workspace.storage_migration_pending",
+  "ko/settings:workspace.storage_migration_running",
+  "ko/settings:workspace.storage_migration_finished",
+  "fr/settings:workspace.storage_migration_pending",
+  "fr/settings:workspace.storage_migration_running",
+  "fr/settings:workspace.storage_migration_finished",
+  "es/settings:workspace.storage_migration_pending",
+  "es/settings:workspace.storage_migration_running",
+  "es/settings:workspace.storage_migration_finished",
+  "ru/settings:workspace.storage_migration_pending",
+  "ru/settings:workspace.storage_migration_running",
+  "ru/settings:workspace.storage_migration_finished",
+  "pt-BR/settings:workspace.storage_migration_pending",
+  "pt-BR/settings:workspace.storage_migration_running",
+  "pt-BR/settings:workspace.storage_migration_finished",
 ]);
 
 describe("locale copy hygiene and parity", () => {

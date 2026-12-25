@@ -11,6 +11,7 @@ describe("providerSupportsMcpConfig", () => {
     expect(providerSupportsMcpConfig("devin")).toBe(true);
     expect(providerSupportsMcpConfig("zcode")).toBe(true);
     expect(providerSupportsMcpConfig("antigravity")).toBe(true);
+    expect(providerSupportsMcpConfig("openclaude")).toBe(true);
   });
   it("rejects providers whose runtime ignores mcp_config", () => {
     expect(providerSupportsMcpConfig("copilot")).toBe(false);

@@ -602,6 +602,30 @@ export interface MikaBootstrapResponse extends Agent {
 }
 
 /**
+ * One entry in an agent's fallback runtime chain. Each entry names a
+ * runtime + model pair — model ids are per-runtime so an entry must carry
+ * both. thinking_level / service_tier are optional overrides; when omitted
+ * the runtime resolves its own default. The chain is ordered and tried
+ * left-to-right only on AgentBlocked verdicts.
+ */
+export interface AgentFallbackRuntimeEntry {
+  runtime_id: string;
+  model?: string;
+  thinking_level?: string;
+  service_tier?: string;
+}
+
+/**
+ * The instance-wide last-resort runtime, stored on the singleton system_config
+ * row as `settings.fallback_runtime`. It is the chain's final tier: consulted
+ * only when the agent's primary and its own fallback chain are both Blocked.
+ * `null` means the tier is off.
+ */
+export interface SystemFallbackRuntime {
+  fallback_runtime: AgentFallbackRuntimeEntry | null;
+}
+
+/**
  * An agent as the agent list returns it: everything that names, places or
  * picks one. Its prompt and the descriptions of its skills are not part of the
  * list; `AgentDetail` (`GET /api/agents/:id`) carries them.
@@ -735,6 +759,19 @@ export interface Agent {
    * account defaults remain authoritative.
    */
   service_tier?: string;
+  /**
+   * Ordered fallback chain of (runtime_id + model) pairs. When the agent's
+   * primary runtime is blocked (provider quota exhausted, CLI broken, model
+   * missing, ...) the admission resolver walks this list and, if none
+   * resolves, falls through to the system-level singleton configured via
+   * `system_config.settings.fallback_runtime`. Offline runtimes (Waitable
+   * verdict) still queue — falling back to another machine while the first
+   * is just asleep wastes a second execution slot.
+   *
+   * Optional: older backends omit this field, `undefined` is treated as "no
+   * agent-level fallback chain configured".
+   */
+  fallback_runtimes?: AgentFallbackRuntimeEntry[];
   owner_id: string | null;
   skills: AgentSkillRef[];
   /** Runtime-local skills this agent must not inherit. Older servers omit it. */
@@ -844,6 +881,13 @@ export interface CreateAgentRequest {
   template?: string;
   /** Workspace skill IDs attached atomically with the agent row. */
   skill_ids?: string[];
+  /**
+   * Ordered fallback chain of (runtime_id + model) pairs. See
+   * `Agent.fallback_runtimes`. Optional; when omitted the agent has no
+   * agent-level fallbacks and the admission resolver jumps straight to
+   * the system-level singleton.
+   */
+  fallback_runtimes?: AgentFallbackRuntimeEntry[];
 }
 
 export interface AgentBuilderSession {
@@ -982,6 +1026,14 @@ export interface UpdateAgentRequest {
    * clears it, and a non-empty value stores a runtime-catalog ID.
    */
   service_tier?: string;
+  /**
+   * Ordered fallback chain of (runtime_id + model) pairs. Tri-state
+   * semantics (mirrors thinking_level / composio_toolkit_allowlist):
+   *   - field omitted → no change
+   *   - field present (even as `[]`) → validated and stored wholesale
+   * See `Agent.fallback_runtimes` for the chain semantics.
+   */
+  fallback_runtimes?: AgentFallbackRuntimeEntry[];
 }
 
 /**

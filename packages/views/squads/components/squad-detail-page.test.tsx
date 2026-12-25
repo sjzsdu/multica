@@ -350,7 +350,7 @@ describe("SquadDetailPage", () => {
     await user.clear(editor);
     if (!text) await user.type(editor, "Earlier");
     mocks.flushInstructions.mockReturnValueOnce(text);
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(section("Instructions")).getByRole("button", { name: "Save" }));
     expect(mocks.api.updateSquad).toHaveBeenCalledWith("sq-1", { instructions: text });
   });
 
@@ -361,9 +361,9 @@ describe("SquadDetailPage", () => {
     await user.clear(screen.getByRole("textbox", { name: "Instructions editor" }));
     mocks.api.updateSquad.mockRejectedValueOnce(new Error("offline"));
     mocks.flushInstructions.mockReturnValueOnce("Review only");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(section("Instructions")).getByRole("button", { name: "Save" }));
     expect(screen.getByRole("textbox", { name: "Instructions editor" })).toHaveValue("Review only");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(within(section("Instructions")).getByRole("button", { name: "Save" }));
     expect(mocks.api.updateSquad).toHaveBeenNthCalledWith(2, "sq-1", { instructions: "Review only" });
   });
 
@@ -375,7 +375,9 @@ describe("SquadDetailPage", () => {
     const editor = screen.getByRole("textbox", { name: "Instructions editor" });
     await user.clear(editor);
     await user.type(editor, "Ship small.");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    // Scoped: the workflow section (which also owns a persistent Save bar)
+    // renders alongside the instructions editor.
+    await user.click(within(section("Instructions")).getByRole("button", { name: "Save" }));
     expect(mocks.api.updateSquad).toHaveBeenCalledWith("sq-1", { instructions: "Ship small." });
   });
 

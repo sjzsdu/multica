@@ -22,6 +22,11 @@ const (
 	// from immutable historical source context.
 	DaemonCapabilitySourceContextQuickCreateV1 = "source_context_quick_create_v1"
 
+	// DaemonCapabilityLocalSparseWorktreeV1 advertises that worktree mode also
+	// honors resource_ref.sparse_paths. Without this, an older worktree-capable
+	// daemon would json-skip sparse_paths and silently check out the full repo.
+	DaemonCapabilityLocalSparseWorktreeV1 = "local-sparse-worktree-v1"
+
 	// DaemonCapabilityRPCV1 advertises that the daemon can carry
 	// request/response RPCs over the WebSocket control connection (MUL-4257).
 	// Gated so only daemons+servers that both support it route claim over WS;
@@ -325,6 +330,9 @@ type TaskFailRequest struct {
 	// daemon keeps checking whether the run's leftover processes exit and will
 	// confirm the exit. Later work of the agent waits for it instead of failing.
 	ProcessCleanupCheck bool `json:"process_cleanup_check,omitempty"`
+	// DispatchedAt is the claim generation this failure belongs to
+	// (RFC3339Nano). The server revokes only tokens minted at or before it.
+	DispatchedAt string `json:"dispatched_at,omitempty"`
 }
 
 // TaskCompletedPayload is sent from daemon to server when a task finishes.

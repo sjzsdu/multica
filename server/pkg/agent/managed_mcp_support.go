@@ -19,10 +19,12 @@ var managedMcpSupport = map[string]bool{
 	"dsh":         true,
 	"grok":        true,
 	"hermes":      true,
+	"jcode":       true, // hermes protocol family
 	"kimi":        true,
 	"kiro":        true,
 	"mcode":       true,
 	"omp":         true,
+	"openclaude":  true, // claude protocol family
 	"openclaw":    true,
 	"opencode":    true, // except OpenCode 2.x on `opencode run`, see LoadsManagedMcp
 	"pi":          true,
